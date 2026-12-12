@@ -261,11 +261,31 @@ See [Using Otari](docs/providers/otari.md) for the steps, and
 
 ## Testing
 
-> [!NOTE]
-> A validation script will be in this repo before the challenge deadline. Run it to
-> check that your submission is compliant.
+### Check your submission
 
-Until then, three Node.js scripts in
+[`conformance/check_site.mjs`](conformance/) checks that your site's published files
+meet the Stage 1 criteria. Judges run the same script on every submission after
+submissions close. It needs Node.js 22 or newer.
+
+From the repository root, give your site's folder, a network URL or a page of the site:
+
+```shell
+node conformance/check_site.mjs https://your-site.example/
+```
+
+It ends with `Result: PASS`, `REVIEW`, `FAIL` or `DOWN`, and each failed check says what
+to fix. `DOWN` means the host did not serve a file the check needs, so run the check
+again later. A site that is still DOWN at judging fails.
+[conformance/README.md](conformance/README.md) lists every check and option.
+
+The script reads files only, so judges also check your page: it must run your network on
+a model, your agents must be able to use a grounded capability, and it must ask the
+visitor before an irreversible action. See
+[What a judge checks on the page](conformance/README.md#what-a-judge-checks-on-the-page).
+
+### Test while you build
+
+Three Node.js scripts in
 [`skills/agentify-website/scripts/`](skills/agentify-website/scripts/) test a site. They
 need Node.js 22 or newer.
 
@@ -280,7 +300,7 @@ code 1 when there is an error. `build_network.mjs` also checks the skill's own
 conventions, so a site built another way may get messages the spec does not require.
 `check_partner.mjs` reads only public files, so it works on any site.
 
-### Example: the Marrow Point sites
+#### Example: the Marrow Point sites
 
 From the repository root, check the harbor tours site's files:
 
@@ -514,8 +534,10 @@ irreversible. See
 [Choose the effect carefully](skills/agentify-website/references/site_actions.md#choose-the-effect-carefully).
 
 #### How do I check my site?
-A validation script will be in this repo before the challenge deadline. Until then, the
-skill's scripts already catch a lot: see [Testing](#testing).
+Run `node conformance/check_site.mjs https://your-site.example/`. It checks your
+published files against the Stage 1 criteria, the same way judges do. See
+[Check your submission](#check-your-submission). While you build, the skill's scripts
+catch more: see [Test while you build](#test-while-you-build).
 Community checkers such as Agent Atlas are on the
 [Agentic Websites](docs/agentic_websites.md) list.
 
