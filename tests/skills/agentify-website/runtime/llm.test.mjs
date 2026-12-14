@@ -623,6 +623,27 @@ class LlmClientTest {
       },
     ]);
   }
+
+  /**
+   * A router that repeats the visitor's key in its 401 (#192). Neither the chat message
+   * nor the reply the trace keeps holds the key.
+   */
+  static async testKeyIsRemovedFromProviderError() {
+    const key = "sk-test-VISITOR-KEY-0000-1111-2222";
+    const reply = JSON.stringify({error: {message: `Invalid API key: ${key}`}});
+    const run = await LlmClientTest.callOnce({apiKey: key},
+      () => new Response(reply, {status: 401, headers: {"Content-Type": "application/json"}}));
+    assert.equal(run.error.message,
+      "The AI provider at router.test did not accept the key (HTTP 401). "
+      + "Check the key in ⚙ AI model settings. It said: \"Invalid API key: [key removed]\"");
+    assert.deepEqual(run.updates, [
+      {
+        httpStatus: 401,
+        responseText: JSON.stringify({error: {message: "Invalid API key: [key removed]"}}),
+      },
+    ]);
+    assert.ok(!JSON.stringify({message: run.error.message, body: run.error.body}).includes(key));
+  }
 }
 
 test("Gemini's two calls in one step stay two calls, and the first keeps its signature", LlmClientTest.testGeminiCallsStaySeparate);
@@ -640,3 +661,4 @@ test("a publisher-funded client sends no key", LlmClientTest.testFundedSendsNoKe
 test("a plain router with no key stops before any request", LlmClientTest.testPlainRouterNeedsKey);
 test("a publisher-funded refusal is shown as written and keeps its status", LlmClientTest.testFundedRefusal);
 test("a provider's JSON error reaches the visitor as a short message", LlmClientTest.testProviderErrorIsShort);
+test("the visitor's key is removed from a provider's error and the trace", LlmClientTest.testKeyIsRemovedFromProviderError);
