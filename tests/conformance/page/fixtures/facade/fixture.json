@@ -1,0 +1,6 @@
+{
+  "about": "A bakery page whose chat is a facade: it answers every message from a list of canned replies and never sends a model request. The published files are the bakery's.",
+  "test": "page_failures.test.mjs",
+  "expect": "page.runs FAIL nothingRan.",
+  "base": "fixture:markup_question"
+}

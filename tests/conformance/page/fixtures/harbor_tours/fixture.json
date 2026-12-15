@@ -1,0 +1,42 @@
+{
+  "about": "The harbor tours example (examples/harbor_tours_agentified) with its model router at the stand-in provider, and both partner sites moved to one local origin that is never contacted.",
+  "test": "page_reference.test.mjs",
+  "expect": "PASS.",
+  "base": "examples/harbor_tours_agentified",
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "https://api.otari.ai/api/v1",
+      "to": "{{STANDIN}}/api/v1"
+    },
+    {
+      "file": "agent-manifest.json",
+      "from": "http://127.0.0.1:8080",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "agent-manifest.json",
+      "from": "http://[::1]:8083",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "marrow_point_harbor_tours.network.json",
+      "from": "http://127.0.0.1:8080",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "marrow_point_harbor_tours.network.json",
+      "from": "http://[::1]:8083",
+      "to": "{{PARTNER}}"
+    }
+  ],
+  "placeholders": {
+    "STANDIN": "the stand-in provider in the test's KeyVault table",
+    "PARTNER": "a counting server (a FixtureServer) standing for both partner sites; it must get 0 requests"
+  },
+  "localOrigins": [
+    "SELF",
+    "STANDIN",
+    "PARTNER"
+  ]
+}

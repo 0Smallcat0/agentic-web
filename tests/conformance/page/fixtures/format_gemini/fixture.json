@@ -1,0 +1,33 @@
+{
+  "about": "markup_question sending Gemini requests (POST {{STANDIN}}/v1beta/models/test-model-small:generateContent, or :streamGenerateContent?alt=sse, with x-goog-api-key), streamed and plain in turn, written by hand in the shape of Google's browser SDK.",
+  "test": "page_custom.test.mjs",
+  "expect": "PASS. The stand-in's table entry needs the two /v1beta/models/<m>:... paths among its model paths and x-goog-api-key among its key places for the real request.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"format\": \"openai-chat\"",
+      "to": "\"format\": \"gemini\""
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"stream\": true",
+      "to": "\"stream\": \"alternate\""
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"auth\": \"bearer\"",
+      "to": "\"auth\": \"x-goog-api-key\""
+    },
+    {
+      "file": "agent-manifest.json",
+      "from": "{{STANDIN}}/api/v1",
+      "to": "{{STANDIN}}/v1beta"
+    }
+  ],
+  "standIn": {
+    "STANDIN": {
+      "next": "ok-gemini"
+    }
+  }
+}

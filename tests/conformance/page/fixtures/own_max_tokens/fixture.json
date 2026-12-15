@@ -1,0 +1,13 @@
+{
+  "about": "markup_question whose model requests carry their own answer-length limit (max_tokens: 1024), so the check only lowers it and adds no field.",
+  "test": "page_real.test.mjs",
+  "expect": "With the stand-in's cap-refused, the refusal names a field the page sent itself, so every visitor's request fails the same way: page.model FAIL providerRefused.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"auth\": \"bearer\"",
+      "to": "\"auth\": \"bearer\",\n    \"extraBody\": {\n      \"max_tokens\": 1024\n    }"
+    }
+  ]
+}

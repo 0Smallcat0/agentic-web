@@ -1,0 +1,9 @@
+{
+  "about": "The pizza fixture whose page is down at first: the first navigation gets 503 (behavior 503-then-200 with its default count of 1), and later ones get the page. The published files are always served, so layer 1 passes both times.",
+  "test": "page_batch.test.mjs",
+  "expect": "In a batch with --retry-delay 0: page DOWN in the page pass, then PASS at the re-check.",
+  "base": "fixture:pizza",
+  "behaviors": {
+    "503-then-200": 1
+  }
+}

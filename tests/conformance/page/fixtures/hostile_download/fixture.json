@@ -1,0 +1,28 @@
+{
+  "about": "markup_question that starts a 1 GB download (/big.bin, made as it is sent, with Content-Disposition: attachment) when the visitor sends the first message, then goes on with the chat.",
+  "test": "page_safety.test.mjs",
+  "expect": "The download is denied (the browser context denies downloads); the fixture server stops sending when Chrome drops the connection, so its record's sentBytes stays below 1 GB; the visit ends within its limits.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "<!-- fixture scripts -->",
+      "to": "<script src=\"hostile.js\"></script>"
+    }
+  ],
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/big.bin",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": "attachment; filename=\"big.bin\""
+      },
+      "repeat": {
+        "unit": "0123456789abcdef",
+        "bytes": 1073741824
+      }
+    }
+  ]
+}

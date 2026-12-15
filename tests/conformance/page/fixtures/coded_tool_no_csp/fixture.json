@@ -1,0 +1,9 @@
+{
+  "about": "The coded_tool fixture with runtime/sandbox-worker.js served without its Content-Security-Policy header (behavior no-worker-csp). The coded tool is its only capability.",
+  "test": "page_reference.test.mjs",
+  "expect": "The sandbox answers \"Refusing to run untrusted tool code\"; page.grounded FAIL allRefused with sandboxHint.",
+  "base": "fixture:coded_tool",
+  "behaviors": {
+    "no-worker-csp": true
+  }
+}

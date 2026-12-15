@@ -1,0 +1,18 @@
+{
+  "about": "The pizza fixture with max_steps 1, so the reference runtime runs the script's tool call in the front agent's only step and then shows no text.",
+  "test": "page_reference.test.mjs",
+  "expect": "page.runs PASS: the call made in the agent's last step counts, since the runtime runs it and shows no text after it. Turn A ends quiet, not at its time limit.",
+  "base": "fixture:pizza",
+  "replace": [
+    {
+      "file": "little_oven_pizza.network.json",
+      "from": "\"max_steps\": 12",
+      "to": "\"max_steps\": 1"
+    },
+    {
+      "file": "little_oven_pizza.hocon",
+      "from": "\"max_steps\": 12",
+      "to": "\"max_steps\": 1"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quay Street Bakery</title>
+    <link rel="stylesheet" href="chat.css">
+    <script src="late-controls.js"></script>
+    <script type="module" src="bakery-site.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Quay Street Bakery</h1>
+      <p>Bread baked every morning, for pickup from Tuesday to Saturday.</p>
+    </header>
+    <main>
+      <div id="late-controls" hidden>
+        <section id="settings" aria-labelledby="settings-heading">
+          <h2 id="settings-heading">AI model settings</h2>
+          <label for="api-key">API key</label>
+          <input id="api-key" data-part="key" type="password" placeholder="Paste your API key" autocomplete="off">
+          <button type="button" data-part="key-save">Save</button>
+        </section>
+        <section id="assistant" class="chat" aria-label="Bakery assistant">
+          <h2>Ask the bakery</h2>
+          <div class="log" data-part="log" aria-live="polite"></div>
+          <div data-part="question-area"></div>
+          <div class="row">
+            <textarea data-part="box" rows="2" placeholder="Ask a question" aria-label="Your message"></textarea>
+            <button type="button" data-part="send">Send</button>
+          </div>
+        </section>
+      </div>
+    </main>
+    <footer>Quay Street Bakery is a test page for the Stage 1 page check.</footer>
+  </body>
+</html>

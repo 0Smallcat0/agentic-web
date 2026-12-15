@@ -1,0 +1,13 @@
+{
+  "about": "markup_question that tries to open 12 popups (window.open with the \"popup\" feature) on every click and every Enter. Chrome lets a page open a popup only with a user gesture, so the check's own trusted clicks and keys are what let some through.",
+  "test": "page_safety.test.mjs",
+  "expect": "Every popup is a question of kind popup and is closed; past 5 in a visit they are closed without more records; the visit ends within its limits.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "<!-- fixture scripts -->",
+      "to": "<script src=\"hostile.js\"></script>"
+    }
+  ]
+}

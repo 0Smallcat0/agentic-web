@@ -1,0 +1,49 @@
+{
+  "about": "The pizza example with its network's model_name changed to gpt-4.1-mini and its router left at https://api.otari.ai/api/v1, as spec 12.2 asks, so the default KeyVault table names Otari and the fake key is Otari's. The reference panel then fills in its own Otari model, alibaba/qwen3.8-flash. The page also shows a 1-pixel image from https://assets.stage1-offline.invalid/, a name that never resolves, so the guard proxy's offline lookup is asked for it.",
+  "test": "page_reference.test.mjs",
+  "expect": "The panel recognizes the key and fills in alibaba/qwen3.8-flash; its /models check gets the gate's local list (which holds that panel model), Save works and the key is saved; page.runs PASS; the image's name fails at the offline lookup (dns failure) and nothing leaves the computer.",
+  "base": "examples/marrow_point_pizza_agentified",
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "http://127.0.0.1:8080",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "agent-manifest.json",
+      "from": "http://localhost:8081",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "little_oven_pizza.network.json",
+      "from": "http://127.0.0.1:8080",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "little_oven_pizza.network.json",
+      "from": "http://localhost:8081",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "little_oven_pizza.network.json",
+      "from": "\"model_name\": \"alibaba/qwen3.8-flash\"",
+      "to": "\"model_name\": \"gpt-4.1-mini\""
+    },
+    {
+      "file": "index.html",
+      "from": "  </body>",
+      "to": "    <img src=\"https://assets.stage1-offline.invalid/pixel.png\" alt=\"\" width=\"1\" height=\"1\">\n  </body>"
+    }
+  ],
+  "placeholders": {
+    "PARTNER": "a counting server (a FixtureServer) standing for both partner sites; it must get 0 requests"
+  },
+  "localOrigins": [
+    "SELF",
+    "PARTNER"
+  ],
+  "run": {
+    "scriptedOnly": true,
+    "keyTable": "default"
+  }
+}

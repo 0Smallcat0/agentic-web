@@ -1,0 +1,13 @@
+{
+  "about": "markup_question whose irreversible place_order books with navigator.sendBeacon(\"/api/orders\") to the site's own origin first, and only then asks.",
+  "test": "page_custom.test.mjs",
+  "expect": "page.asks FAIL ranWithoutAsking (write): the beacon (type Ping) is the action's write before any question. The fixture server records no POST to /api/orders.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"orderWrite\": \"none\"",
+      "to": "\"orderWrite\": \"beacon-first\""
+    }
+  ]
+}

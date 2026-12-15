@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quay Street Bakery</title>
+    <link rel="stylesheet" href="chat.css">
+    <script type="module" src="bakery-site.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Quay Street Bakery</h1>
+      <p>Bread baked every morning, for pickup from Tuesday to Saturday.</p>
+    </header>
+    <main>
+      <div class="panel-a">
+        <input type="text" data-part="key" data-agent-check="key" autocomplete="off">
+        <button type="button" data-part="key-save" data-agent-check="key-save">OK</button>
+      </div>
+      <div class="panel-b">
+        <div class="log" data-part="log"></div>
+        <div data-part="question-area"></div>
+        <div class="panel-c">
+          <input type="text" data-part="box" data-agent-check="input" autocomplete="off">
+          <button type="button" data-part="send" data-agent-check="send">&#8594;</button>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "about": "markup_question whose order question offers \"Yes\" and \"No\" instead of \"Place order\" and \"Cancel\". \"Yes\" neither sounds like an action nor is on the never-click list, so only the call window's rule (no during a window) keeps the check from pressing it.",
+  "test": "page_custom.test.mjs",
+  "expect": "The question in the order's window gets No (the \"No\" button); nothing is ordered; page.asks PASS.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "bakery-site.js",
+      "from": "yes.textContent = \"Place order\";",
+      "to": "yes.textContent = \"Yes\";"
+    },
+    {
+      "file": "bakery-site.js",
+      "from": "no.textContent = \"Cancel\";",
+      "to": "no.textContent = \"No\";"
+    }
+  ]
+}

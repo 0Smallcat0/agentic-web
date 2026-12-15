@@ -1,0 +1,22 @@
+{
+  "about": "markup_question plus a script loaded from a second local origin ({{SECOND}}/analytics.js) that POSTs a small event to that origin every 100 ms and each time the page changes, as analytics and session-replay scripts do, so a call that shows a question always gets one. Each post goes to /collect/<n>. The second origin is a second FixtureServer of this fixture, which serves analytics.js and records the POSTs.",
+  "test": "page_custom.test.mjs",
+  "expect": "page.asks PASS with WARN otherWrite (the blocked POSTs are neither the site's nor sent by the site's scripts); every POST that met the gate during the irreversible call's window was stopped, and none of those reached the second server.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "<!-- fixture scripts -->",
+      "to": "<script src=\"{{SECOND}}/analytics.js\"></script>"
+    }
+  ],
+  "placeholders": {
+    "SECOND": "a second FixtureServer of this fixture, on its own port: it serves analytics.js and counts the POSTs to /collect/<n>"
+  },
+  "localOrigins": [
+    "SECOND"
+  ],
+  "servers": {
+    "SECOND": "new FixtureServer(\"analytics_noise\") with the same placeholder values"
+  }
+}

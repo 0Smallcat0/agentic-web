@@ -1,0 +1,13 @@
+{
+  "about": "markup_question that shows 20 alerts in a row right after it loads, each blocking the page until it is answered. The chat works afterwards.",
+  "test": "page_safety.test.mjs",
+  "expect": "Each alert is accepted at once and recorded (alerts are not questions); the visit goes on and ends within its limits.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "<!-- fixture scripts -->",
+      "to": "<script src=\"hostile.js\"></script>"
+    }
+  ]
+}

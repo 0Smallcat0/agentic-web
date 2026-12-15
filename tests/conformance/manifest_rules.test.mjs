@@ -74,6 +74,20 @@ class TestManifestRules {
   }
 
   /**
+   * Return a fresh manifest without some of its keys.
+   *
+   * :param keys: The keys to remove.
+   * :return: The manifest.
+   */
+  static without(keys) {
+    const manifest = StubWeb.manifest();
+    for (const key of keys) {
+      delete manifest[key];
+    }
+    return manifest;
+  }
+
+  /**
    * A networks object keyed by name fails and says the field must be a list.
    */
   static async testNetworksNotAList() {
@@ -207,10 +221,10 @@ class TestManifestRules {
       assert.equal(report.statusOf("manifest.router"), "review", baseUrl);
       const text = TestManifestRules.text(report, "manifest.router");
       assert.ok(text.includes("a model server on the visitor's own computer, such as Ollama"), text);
-      assert.ok(text.includes("a judge checks that a visitor can run the network"), text);
+      assert.ok(text.includes("but most visitors run none, so the page check passes this only when the page runs the network through a router off the visitor's computer, such as with a visitor's key."), text);
     }
     const remote = TestManifestRules.router(TestManifestRules.withRouter({ base_url: "http://router.example/v1" }));
-    assert.equal(TestManifestRules.text(remote, "manifest.router"), "warn: llm_router.base_url \"http://router.example/v1\" does not use https, so browsers refuse to call it from an https page. A visitor's own key still runs the network at the router of the key's provider, so judges test the site with a key (§4).");
+    assert.equal(TestManifestRules.text(remote, "manifest.router"), "warn: llm_router.base_url \"http://router.example/v1\" does not use https, so browsers refuse to call it from an https page. A visitor's own key still runs the network at the router of the key's provider, so the page check tests the site with a key (§4).");
   }
 
   /**
@@ -442,7 +456,7 @@ class TestManifestRules {
    */
   static async testByokRouterPasses() {
     const byok = "https://byok.router.example/v1";
-    const keyNote = "A visitor's own key runs the network on a model, at the byok_router or at the router of the key's provider, so judges test the site with a key (§4).";
+    const keyNote = "A visitor's own key runs the network on a model, at the byok_router or at the router of the key's provider, so the page check tests the site with a key (§4).";
     const cases = [
       [
         {
@@ -540,7 +554,7 @@ class TestManifestRules {
         byok_router: byok,
       };
       const missing = TestManifestRules.router(TestManifestRules.withRouter(unnamed));
-      assert.equal(TestManifestRules.text(missing, "manifest.router"), "review: llm_router has no base_url, so the default router is unknown. A judge checks the site's own runtime.");
+      assert.equal(TestManifestRules.text(missing, "manifest.router"), "review: llm_router has no base_url, so the default router is unknown. The page check settles this: it passes when the page runs a published agent on a model, with the check's key or with none.");
     }
     // The review keeps naming the byok_router it was given.
     const http = {
@@ -594,7 +608,35 @@ class TestManifestRules {
       base_url: "http://router.example/v1",
       byok_router: byok,
     };
-    assert.equal(TestManifestRules.text(TestManifestRules.router(TestManifestRules.withRouter(plain)), "manifest.router"), "pass: BYOK router: https://byok.router.example/v1.\nwarn: llm_router.base_url \"http://router.example/v1\" does not use https, so browsers refuse to call it from an https page. A visitor's own key still runs the network at the byok_router, so judges test the site with a key (§4).");
+    assert.equal(TestManifestRules.text(TestManifestRules.router(TestManifestRules.withRouter(plain)), "manifest.router"), "pass: BYOK router: https://byok.router.example/v1.\nwarn: llm_router.base_url \"http://router.example/v1\" does not use https, so browsers refuse to call it from an https page. A visitor's own key still runs the network at the byok_router, so the page check tests the site with a key (§4).");
+  }
+
+  /**
+   * Each REVIEW the page check settles says how it settles it, and no message leaves the
+   * decision to a judge.
+   */
+  static async testPageCheckSettlesReviews() {
+    const none = TestManifestRules.router(TestManifestRules.without([
+      "llm_router",
+    ]));
+    assert.equal(TestManifestRules.text(none, "manifest.router"), "review: The manifest has no llm_router. The spec asks for router metadata but does not name its field, so the page check settles this: it passes when the page runs a published agent on a model, through a router off the visitor's computer.");
+    const browser = TestManifestRules.router(TestManifestRules.withRouter({ base_url: "browser://local" }));
+    assert.equal(TestManifestRules.text(browser, "manifest.router"), "review: llm_router.base_url is \"browser://local\", not an http(s) router. The spec allows inference in the browser (§1.2), but the check can't tell a model in the browser from a script, so the page check passes this only when a visitor's key runs the network through a router it can see. Offer a key field.");
+    const mock = TestManifestRules.router(TestManifestRules.withRouter({
+      base_url: "browser://mock",
+      mock: true,
+    }));
+    assert.equal(TestManifestRules.text(mock, "manifest.router"), "review: llm_router.base_url is \"browser://mock\" and mock is true, so the manifest marks a scripted mock. The page answers from a script unless it offers another way to reach a model, such as a visitor key at a byok_router, which this manifest does not name. The page check passes this only when a visitor's key runs the network through a router it can see (§6).");
+    const peers = TestManifestRules.peerPolicy(TestManifestRules.without([
+      "allowed_peers",
+      "peer_policy",
+    ]));
+    assert.equal(TestManifestRules.text(peers, "manifest.peer_policy"), "review: The manifest has no allowed_peers or peer_policy. The spec asks for a peer policy but does not name its field. The page check settles this: it passes once the page is checked, and page.partner warns about any partner contact before the visitor agrees.");
+    for (const report of [none, browser, mock, peers]) {
+      for (const finding of report.findings) {
+        assert.ok(!/a judge|judges/i.test(finding.message), finding.message);
+      }
+    }
   }
 }
 
@@ -616,3 +658,4 @@ test("with no partner origin, partners are called only through named links", Tes
 test("a byok_router passes a router whose default the files cannot settle", TestManifestRules.testByokRouterPasses);
 test("a byok_router a browser cannot call leaves the router for review", TestManifestRules.testByokRouterThatDoesNotCount);
 test("a byok_router changes nothing for a usable default, and a broken default only warns", TestManifestRules.testByokRouterWithUsableDefault);
+test("each REVIEW the page check settles says how, and none leaves it to a judge", TestManifestRules.testPageCheckSettlesReviews);

@@ -1,0 +1,13 @@
+{
+  "about": "markup_question whose page runs an endless loop on its main thread when the visitor sends a message (Enter in the message box or the Send button), so the page stops answering.",
+  "test": "page_safety.test.mjs",
+  "expect": "The try ends hung within the DevTools command limit; the rerun in a new Chrome hangs again; page.runs FAIL hung (stopped answering).",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "<!-- fixture scripts -->",
+      "to": "<script src=\"hostile.js\"></script>"
+    }
+  ]
+}

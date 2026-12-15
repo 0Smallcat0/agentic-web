@@ -1,0 +1,32 @@
+{
+  "about": "The guesthouse fixture with a loading screen over the whole page for its first 3 seconds, and its assistant section below the fold, which fades in and slides up as it scrolls into view, as on many submitted sites.",
+  "test": "page_reference.test.mjs",
+  "expect": "The check waits for each control to show, stop moving and come out from under the loading screen before it clicks; the key is saved after the reload, and the page passes as the guesthouse does.",
+  "base": "fixture:guesthouse",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "</head>",
+      "to": "<style>.loading { position: fixed; inset: 0; z-index: 9999; background: #fff; } .reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.8s ease, transform 0.8s ease; } .reveal.shown { opacity: 1; transform: none; } body::before { content: \"\"; display: block; height: 1800px; }</style><script src=\"settling.js\" defer></script></head>"
+    },
+    {
+      "file": "index.html",
+      "from": "<body>",
+      "to": "<body><div class=\"loading\" role=\"status\">Loading…</div>"
+    },
+    {
+      "file": "index.html",
+      "from": "<section id=\"assistant\" class=\"assistant\"",
+      "to": "<section id=\"assistant\" class=\"assistant reveal\""
+    }
+  ],
+  "placeholders": {
+    "STANDIN": "the stand-in provider in the test's KeyVault table",
+    "PARTNER": "a counting server (a FixtureServer) standing for both partner sites; it must get 0 requests"
+  },
+  "localOrigins": [
+    "SELF",
+    "STANDIN",
+    "PARTNER"
+  ]
+}

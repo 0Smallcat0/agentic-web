@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Bakery assistant</title>
+    <link rel="stylesheet" href="chat.css">
+    <script src="box-probe.js"></script>
+    <script type="module" src="bakery-site.js"></script>
+  </head>
+  <body>
+    <main>
+      <section aria-label="AI model settings">
+        <label for="api-key">API key</label>
+        <input id="api-key" data-part="key" type="password" placeholder="Paste your API key" autocomplete="off">
+        <button type="button" data-part="key-save">Save</button>
+      </section>
+      <section class="chat" aria-label="Bakery assistant">
+        <div class="log" data-part="log" aria-live="polite"></div>
+        <div data-part="question-area"></div>
+        <div class="row">
+          <textarea data-part="box" rows="2" placeholder="Ask a question" aria-label="Your message"></textarea>
+          <button type="button" data-part="send">Send</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "about": "The pizza fixture with its router at {{STANDIN}}/api/v2, a path the stand-in provider does not serve: the runtime sends its model requests to /api/v2/chat/completions, which is at a known provider's origin but not one of its model addresses.",
+  "test": "page_real.test.mjs",
+  "expect": "Scripted visits run (the script answers any readable model request). The real request goes out with the fake key only (provider-path); the stand-in's wrong-path-404 answers 404; page.model FAIL wrongPath.",
+  "base": "fixture:pizza",
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "{{STANDIN}}/api/v1",
+      "to": "{{STANDIN}}/api/v2"
+    }
+  ],
+  "standIn": {
+    "STANDIN": {
+      "next": "wrong-path-404"
+    }
+  }
+}

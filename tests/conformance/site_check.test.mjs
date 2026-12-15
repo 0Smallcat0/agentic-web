@@ -513,7 +513,7 @@ class TestSiteCheck {
     const disabled = await TestSiteCheck.check(`${StubWeb.SITE}/harbor`, routes);
     assert.equal(disabled.result(), "DOWN", TestSiteCheck.text(disabled));
     assert.ok(TestSiteCheck.text(disabled).includes("(402, Vercel: DEPLOYMENT_DISABLED)"), TestSiteCheck.text(disabled));
-    assert.ok(disabled.summary().startsWith("Result: DOWN."));
+    assert.ok(disabled.summary().startsWith("Result: FAIL. The host did not serve a file the check needs, so the check couldn't finish."), disabled.summary());
     const failing = {};
     failing[`${StubWeb.SITE}/agent-manifest.json`] = TestSiteCheck.outage(503);
     assert.equal((await TestSiteCheck.check(`${StubWeb.SITE}/`, failing)).result(), "DOWN");
@@ -783,7 +783,7 @@ class TestSiteCheck {
     assert.equal(read.length, 1, text);
     assert.equal(read[0].message, TestSiteCheck.httpMessage("The network file at http://files.example/harbor.network.json uses http, so the check did not read it."));
     assert.equal(remote.statusOf("network.agents"), null, text);
-    assert.equal(remote.summary(), "Result: FAIL (network.read)");
+    assert.equal(remote.summary(), "Result: FAIL (N1 network.read)");
     assert.equal(TestSiteCheck.requestsFor(web, "http://files.example/harbor.network.json"), 0);
     const moved = StubWeb.site(StubWeb.manifest(), StubWeb.network());
     moved[`${StubWeb.SITE}/agent-manifest.json`] = StubWeb.redirect("http://site.example/agent-manifest.json", 301);
@@ -1315,7 +1315,7 @@ class TestSiteCheck {
     assert.equal(report.statusOf("network.agents"), "pass", text);
     assert.equal(report.statusOf("files.secrets"), "fail", text);
     assert.equal(report.firstProblem(), report.findingsOf("files.secrets")[0].message);
-    assert.equal(report.summary(), "Result: FAIL (network.read, files.secrets). The host also did not serve a file the check needs, so run the check again once it does.");
+    assert.equal(report.summary(), "Result: FAIL (N1 network.read, F1 files.secrets). The host also did not serve a file the check needs, so run the check again once it does.");
     assert.ok(!text.includes("nothing else was checked"), text);
     // Without the key, nothing fails that the file could not change, so the site is DOWN.
     delete manifest.llm_router.api_key;
@@ -1345,7 +1345,7 @@ class TestSiteCheck {
     assert.equal(report.statusOf("links.read"), "fail", text);
     assert.equal(report.statusOf("network.references"), "fail", text);
     assert.equal(report.firstProblem(), report.findingsOf("manifest.cors")[0].message);
-    assert.equal(report.summary(), "Result: FAIL (manifest.cors, links.read, network.references). The host also did not serve a file the check needs, so run the check again once it does.");
+    assert.equal(report.summary(), "Result: FAIL (M2 manifest.cors, L1 links.read, N8 network.references). The host also did not serve a file the check needs, so run the check again once it does.");
   }
 
   /**
@@ -1366,7 +1366,7 @@ class TestSiteCheck {
     const report = await TestSiteCheck.check(`${StubWeb.SITE}/harbor`, routes);
     assert.equal(report.result(), "DOWN", TestSiteCheck.text(report));
     assert.equal(report.statusOf("files.secrets"), "fail");
-    assert.equal(report.summary(), "Result: DOWN. The host did not serve a file the check needs, so the result is not settled. Checks that fail so far: files.secrets. Run the check again later. A site that is still DOWN at judging fails.");
+    assert.equal(report.summary(), "Result: FAIL. The host did not serve a file the check needs, so the check couldn't finish. Checks that fail so far: F1 files.secrets. Run the check again later. A site that still doesn't answer at judging fails.");
   }
 
   /**
@@ -1429,8 +1429,8 @@ class TestSiteCheck {
   }
 
   /**
-   * A manifest that lists more than MAX_NETWORKS networks needs REVIEW, since only the
-   * first MAX_NETWORKS network files are read.
+   * A manifest that lists more than MAX_NETWORKS networks FAILs, as one of the check's own
+   * limits, and only the first MAX_NETWORKS network files are read.
    */
   static async testNetworkLimit() {
     const manifest = StubWeb.manifest();
@@ -1448,9 +1448,9 @@ class TestSiteCheck {
     const web = new StubWeb(routes);
     const report = await TestSiteCheck.checkWith(`${StubWeb.SITE}/`, web);
     const text = TestSiteCheck.text(report);
-    assert.equal(report.result(), "REVIEW", text);
-    assert.equal(report.statusOf("manifest.networks"), "review", text);
-    assert.ok(text.includes(`The manifest lists ${SiteCheck.MAX_NETWORKS + 5} networks. The check reads only the first ${SiteCheck.MAX_NETWORKS}, so a judge checks the other 5.`), text);
+    assert.equal(report.result(), "FAIL", text);
+    assert.equal(report.statusOf("manifest.networks"), "fail", text);
+    assert.ok(text.includes(`The manifest lists ${SiteCheck.MAX_NETWORKS + 5} networks, more than the ${SiteCheck.MAX_NETWORKS} the check reads. This is one of the check's own limits, so the site fails. List at most ${SiteCheck.MAX_NETWORKS} networks in this manifest.`), text);
     let networkFiles = 0;
     for (const request of web.requests) {
       if (request.url.endsWith(".network.json")) {
@@ -1807,7 +1807,7 @@ class TestSiteCheck {
       assert.ok(text.includes("It may bind \"ferry_desk\", which the check could not find (§3.3)."), text);
       if (cors) {
         assert.equal(report.result(), "DOWN", text);
-        assert.ok(report.summary().includes("Checks that fail so far: network.references."), report.summary());
+        assert.ok(report.summary().includes("Checks that fail so far: N8 network.references."), report.summary());
       } else {
         assert.equal(report.result(), "FAIL", text);
         assert.equal(report.firstProblem(), report.findingsOf("manifest.cors")[0].message);
@@ -1939,6 +1939,393 @@ class TestSiteCheck {
       await server.stop();
     }
   }
+
+  /**
+   * Run the site check and return the SiteCheck, for its facts.
+   *
+   * :param url: The URL to check.
+   * :param routes: The site's routes.
+   * :return: The SiteCheck, after run().
+   */
+  static async checked(url, routes) {
+    const check = new SiteCheck(url, {
+      fetch: new StubWeb(routes).fetch,
+      origin: null,
+    });
+    await check.run();
+    return check;
+  }
+
+  /**
+   * Make RouterFacts with every field empty but the given ones.
+   *
+   * :param fields: The fields to set.
+   * :return: The RouterFacts.
+   */
+  static router(fields) {
+    const facts = {
+      baseUrl: null,
+      baseUrlAbsolute: null,
+      byokRouter: null,
+      byokRouterAbsolute: null,
+      mock: false,
+      publisherFunded: false,
+    };
+    for (const key of Object.keys(fields)) {
+      facts[key] = fields[key];
+    }
+    return facts;
+  }
+
+  /**
+   * facts() gives the page check what the file check found: the page to open, the
+   * router, the networks, the partners, the MCP servers and the result.
+   */
+  static async testFacts() {
+    const check = await TestSiteCheck.checked(`${StubWeb.SITE}/harbor`, StubWeb.site(StubWeb.manifest(), StubWeb.network()));
+    const facts = check.facts();
+    assert.equal(facts.url, `${StubWeb.SITE}/harbor`);
+    assert.equal(facts.pageUrl, `${StubWeb.SITE}/`);
+    assert.equal(facts.fallbackUrl, null);
+    assert.equal(facts.siteBase, StubWeb.SITE);
+    assert.equal(facts.siteOrigin, StubWeb.SITE);
+    assert.equal(facts.siteOnLoopback, false);
+    assert.equal(facts.layer1Result, "PASS");
+    assert.deepEqual(facts.manifest, StubWeb.manifest());
+    assert.deepEqual(facts.router, TestSiteCheck.router({
+      baseUrl: "https://router.example/v1",
+      baseUrlAbsolute: "https://router.example/v1",
+      publisherFunded: true,
+    }));
+    assert.equal(facts.networks.length, 1);
+    assert.equal(facts.networks[0].name, "harbor");
+    assert.equal(facts.networks[0].hoconUrl, `${StubWeb.SITE}/harbor.network.json`);
+    assert.deepEqual(facts.labels, []);
+    assert.deepEqual(facts.declaredActions, []);
+    assert.deepEqual(facts.partnerOrigins, [
+      "https://partner.example",
+    ]);
+    assert.deepEqual(facts.partnerToolNames, [
+      "transit",
+    ]);
+    assert.deepEqual(facts.mcpUrls, [
+      {
+        owner: "tide_desk",
+        url: "https://tools.example/mcp",
+        byAgent: true,
+        usable: true,
+      },
+    ]);
+    assert.deepEqual(facts.modelNames, []);
+    assert.deepEqual(facts.reviews, []);
+    assert.equal(facts.filesGrounded, true);
+  }
+
+  /**
+   * The page to open is the URL itself when it is a page, with its query and "#" part,
+   * and the site's folder for a network URL or a JSON or HOCON file. The folder is the
+   * fallback when it is another page.
+   */
+  static async testPageUrl() {
+    const routes = StubWeb.site(StubWeb.manifest(), StubWeb.network());
+    const cases = [
+      [`${StubWeb.SITE}/`, `${StubWeb.SITE}/`, null],
+      [`${StubWeb.SITE}/index.html?lang=en#chat`, `${StubWeb.SITE}/index.html?lang=en#chat`, `${StubWeb.SITE}/`],
+      [`${StubWeb.SITE}/?lang=en`, `${StubWeb.SITE}/?lang=en`, null],
+      ["https://SITE.example", `${StubWeb.SITE}/`, null],
+      [`${StubWeb.SITE}/agent-manifest.json`, `${StubWeb.SITE}/`, null],
+      [`${StubWeb.SITE}/harbor.network.json`, `${StubWeb.SITE}/`, null],
+      [`${StubWeb.SITE}/harbor`, `${StubWeb.SITE}/`, null],
+    ];
+    for (const [url, pageUrl, fallbackUrl] of cases) {
+      const facts = (await TestSiteCheck.checked(url, routes)).facts();
+      assert.equal(facts.pageUrl, pageUrl, url);
+      assert.equal(facts.fallbackUrl, fallbackUrl, url);
+      assert.equal(facts.url, url);
+    }
+    const linked = {};
+    linked[`${StubWeb.SITE}/`] = StubWeb.html("<!doctype html><a href=\"./agents/agent-manifest.json\">Agents</a>", 200);
+    linked[`${StubWeb.SITE}/agents/agent-manifest.json`] = StubWeb.json(StubWeb.manifest(), true);
+    linked[`${StubWeb.SITE}/agents/harbor.network.json`] = StubWeb.json(StubWeb.network(), true);
+    const facts = (await TestSiteCheck.checked(`${StubWeb.SITE}/`, linked)).facts();
+    assert.equal(facts.siteBase, `${StubWeb.SITE}/agents`);
+    assert.equal(facts.pageUrl, `${StubWeb.SITE}/`);
+    assert.equal(facts.fallbackUrl, `${StubWeb.SITE}/agents/`);
+  }
+
+  /**
+   * The router facts give llm_router's fields as the page check uses them: base_url
+   * trimmed and resolved against the site's folder when it is an http(s) URL or a path,
+   * and byok_router only when a browser can call it.
+   */
+  static async testRouterFacts() {
+    const base = `${StubWeb.SITE}/app`;
+    assert.deepEqual(SiteCheck.routerFacts({}, base), TestSiteCheck.router({}));
+    assert.deepEqual(SiteCheck.routerFacts({ llm_router: "https://router.example/v1" }, base), TestSiteCheck.router({}));
+    const cases = [
+      [
+        {
+          base_url: " /api/llm ",
+          publisher_funded: true,
+        },
+        {
+          baseUrl: "/api/llm",
+          baseUrlAbsolute: `${StubWeb.SITE}/api/llm`,
+          publisherFunded: true,
+        },
+      ],
+      [
+        {
+          base_url: "./llm",
+          byok_router: "../byok",
+        },
+        {
+          baseUrl: "./llm",
+          baseUrlAbsolute: `${StubWeb.SITE}/app/llm`,
+          byokRouter: "../byok",
+          byokRouterAbsolute: `${StubWeb.SITE}/byok`,
+        },
+      ],
+      [
+        {
+          base_url: "browser://mock",
+          mock: true,
+          byok_router: "https://byok.example/v1",
+        },
+        {
+          baseUrl: "browser://mock",
+          byokRouter: "https://byok.example/v1",
+          byokRouterAbsolute: "https://byok.example/v1",
+          mock: true,
+        },
+      ],
+      [
+        {
+          base_url: "api/llm",
+          byok_router: "http://byok.example/v1",
+          mock: "true",
+        },
+        {
+          baseUrl: "api/llm",
+        },
+      ],
+      [
+        {
+          base_url: "http://localhost:11434/v1",
+        },
+        {
+          baseUrl: "http://localhost:11434/v1",
+          baseUrlAbsolute: "http://localhost:11434/v1",
+        },
+      ],
+      [
+        {
+          base_url: "   ",
+          publisher_funded: "yes",
+        },
+        {},
+      ],
+    ];
+    for (const [router, expected] of cases) {
+      const manifest = {
+        llm_router: router,
+      };
+      assert.deepEqual(SiteCheck.routerFacts(manifest, base), TestSiteCheck.router(expected), JSON.stringify(router));
+    }
+    // A site read over http on this computer keeps a byok_router on this computer, and
+    // still drops one on http elsewhere.
+    const local = {
+      llm_router: {
+        base_url: "http://127.0.0.1:8001/v1",
+        byok_router: " http://127.0.0.1:8002/v1 ",
+      },
+    };
+    const localBase = {
+      baseUrl: "http://127.0.0.1:8001/v1",
+      baseUrlAbsolute: "http://127.0.0.1:8001/v1",
+    };
+    assert.deepEqual(SiteCheck.routerFacts(local, base), TestSiteCheck.router(localBase));
+    assert.deepEqual(SiteCheck.routerFacts(local, base, true), TestSiteCheck.router({
+      baseUrl: "http://127.0.0.1:8001/v1",
+      baseUrlAbsolute: "http://127.0.0.1:8001/v1",
+      byokRouter: "http://127.0.0.1:8002/v1",
+      byokRouterAbsolute: "http://127.0.0.1:8002/v1",
+    }));
+    local.llm_router.byok_router = "http://byok.example/v1";
+    assert.deepEqual(SiteCheck.routerFacts(local, base, true), TestSiteCheck.router(localBase));
+  }
+
+  /**
+   * facts() is null when no network was loaded: no manifest found, or no network file read.
+   */
+  static async testNoFactsWithoutNetworks() {
+    assert.equal((await TestSiteCheck.checked(`${StubWeb.SITE}/`, {})).facts(), null);
+    const routes = StubWeb.site(StubWeb.manifest(), StubWeb.network());
+    delete routes[`${StubWeb.SITE}/harbor.network.json`];
+    const unread = await TestSiteCheck.checked(`${StubWeb.SITE}/`, routes);
+    assert.equal(unread.report.result(), "FAIL");
+    assert.equal(unread.facts(), null);
+  }
+
+  /**
+   * Facts join every network's partners, MCP servers and models, leave out partners on
+   * the site's own origin, and carry the manifest's labels and the REVIEWs to settle.
+   */
+  static async testFactsJoinNetworks() {
+    const manifest = StubWeb.manifest();
+    delete manifest.llm_router;
+    manifest.networks.push({
+      name: "ferries",
+      front_man: "ferry_guide",
+      hocon: "./ferries.network.json",
+    });
+    manifest.actions = {
+      agentTools: [
+        "book_slip",
+      ],
+      effects: {
+        irreversible: [
+          "book_slip",
+        ],
+      },
+    };
+    const harbor = StubWeb.network();
+    harbor.llm_config = {
+      model_name: "gpt-5.5",
+    };
+    harbor.link_slots = {
+      ferry_desk: {
+        description: "A ferry desk.",
+      },
+    };
+    harbor.tools[0].tools = [
+      "tide_desk",
+      "https://partner.example/transit",
+      "/ferries",
+      "ferry_desk",
+    ];
+    const ferries = {
+      llm_config: {
+        model_name: "claude-sonnet-4-6",
+      },
+      tools: [
+        {
+          name: "ferry_guide",
+          function: {
+            description: "Books ferry slips.",
+          },
+          instructions: "Book ferry slips.",
+          tools: [
+            "website_book_slip",
+            "https://mcp.ferries.example/mcp",
+          ],
+        },
+      ],
+    };
+    const routes = StubWeb.site(manifest, harbor);
+    routes[`${StubWeb.SITE}/ferries.network.json`] = StubWeb.json(ferries, true);
+    const check = await TestSiteCheck.checked(`${StubWeb.SITE}/`, routes);
+    const facts = check.facts();
+    assert.equal(facts.layer1Result, "REVIEW", TestSiteCheck.text(check.report));
+    assert.equal(facts.networks.length, 2);
+    assert.deepEqual(facts.partnerOrigins, [
+      "https://partner.example",
+    ]);
+    assert.deepEqual(facts.partnerToolNames, [
+      "ferries",
+      "ferry_desk",
+      "transit",
+    ]);
+    assert.deepEqual(facts.mcpUrls, [
+      {
+        owner: "tide_desk",
+        url: "https://tools.example/mcp",
+        byAgent: true,
+        usable: true,
+      },
+      {
+        owner: "ferry_guide",
+        url: "https://mcp.ferries.example/mcp",
+        byAgent: true,
+        usable: true,
+      },
+    ]);
+    assert.deepEqual(facts.modelNames, [
+      "claude-sonnet-4-6",
+      "gpt-5.5",
+    ]);
+    assert.deepEqual(facts.labels, [
+      {
+        name: "book_slip",
+        effect: "irreversible",
+        source: "actions.effects.irreversible",
+      },
+    ]);
+    assert.deepEqual(facts.declaredActions, [
+      "book_slip",
+    ]);
+    assert.deepEqual(facts.reviews, [
+      {
+        check: "manifest.router",
+        message: check.report.findingsOf("manifest.router")[0].message,
+      },
+    ]);
+    assert.equal(facts.router.baseUrl, null);
+  }
+
+  /**
+   * A site on this computer is on loopback, so the page check can tell.
+   */
+  static async testFactsOnLoopback() {
+    const routes = {};
+    routes["http://localhost:8080/agent-manifest.json"] = StubWeb.json(StubWeb.manifest(), true);
+    routes["http://localhost:8080/harbor.network.json"] = StubWeb.json(StubWeb.network(), true);
+    const check = new SiteCheck("http://localhost:8080/", {
+      fetch: new StubWeb(routes).fetch,
+      origin: null,
+      localHttp: true,
+    });
+    await check.run();
+    const facts = check.facts();
+    assert.equal(facts.siteOnLoopback, true);
+    assert.equal(facts.siteOrigin, "http://localhost:8080");
+  }
+
+  /**
+   * One grounded network is enough for the site, so another network's grounding REVIEW
+   * becomes INFO and says why. A site with no grounded network keeps its REVIEW.
+   */
+  static async testGroundingPerSite() {
+    const manifest = StubWeb.manifest();
+    manifest.networks.unshift({
+      name: "plain",
+      front_man: "harbor_guide",
+      hocon: "./plain.network.json",
+    });
+    const plain = StubWeb.network();
+    plain.tools[0].tools = [
+      "tide_desk",
+    ];
+    plain.tools[1].tools = [];
+    const routes = StubWeb.site(manifest, StubWeb.network());
+    routes[`${StubWeb.SITE}/plain.network.json`] = StubWeb.json(plain, true);
+    const check = await TestSiteCheck.checked(`${StubWeb.SITE}/`, routes);
+    const findings = check.report.findingsOf("network.grounded");
+    assert.deepEqual([findings[0].status, findings[1].status], ["info", "pass"], TestSiteCheck.text(check.report));
+    assert.ok(findings[0].message.startsWith("plain: Found no MCP server"), findings[0].message);
+    assert.ok(findings[0].message.endsWith(` ${SiteCheck.GROUNDED_ELSEWHERE}`), findings[0].message);
+    assert.equal(check.report.result(), "PASS", TestSiteCheck.text(check.report));
+    const facts = check.facts();
+    assert.equal(facts.filesGrounded, true);
+    assert.deepEqual([facts.networks[0].grounded, facts.networks[1].grounded], [false, true]);
+    assert.deepEqual(facts.reviews, []);
+    const alone = StubWeb.site(StubWeb.manifest(), plain);
+    const review = await TestSiteCheck.checked(`${StubWeb.SITE}/`, alone);
+    assert.equal(review.report.statusOf("network.grounded"), "review");
+    assert.ok(!review.report.findingsOf("network.grounded")[0].message.includes(SiteCheck.GROUNDED_ELSEWHERE));
+    assert.equal(review.facts().filesGrounded, false);
+    assert.equal(review.facts().reviews[0].check, "network.grounded");
+  }
 }
 
 test("a good site passes from its folder, page and network URL", TestSiteCheck.testGoodSitePasses);
@@ -1999,7 +2386,7 @@ test("control characters in a manifest value are escapes in the report", TestSit
 test("an unknown name with a control character still keeps the site DOWN while links.json is not served", TestSiteCheck.testUnknownNameWithControlCharacter);
 test("a links.json that is not served leaves other failures settled", TestSiteCheck.testLinksNotServedWithAFailure);
 test("a manifest that is never found keeps the site DOWN", TestSiteCheck.testManifestNotFoundStaysDown);
-test("networks past the limit need review", TestSiteCheck.testNetworkLimit);
+test("networks past the limit fail as one of the check's own limits", TestSiteCheck.testNetworkLimit);
 test("a site that runs out of time is DOWN", TestSiteCheck.testSiteTimeLimit);
 test("running out of time on links.json is a links.read finding", TestSiteCheck.testOutOfTimeOnLinks);
 test("running out of time keeps an unserved links.json's names open", TestSiteCheck.testOutOfTimeKeepsLinksOpen);
@@ -2016,3 +2403,10 @@ test("a network with no instructions fails", TestSiteCheck.testNoModelFails);
 test("front agent checks", TestSiteCheck.testFrontAgent);
 test("unresolved substitutions and duplicate agents fail", TestSiteCheck.testNetworkShape);
 test("a site served over HTTP on this computer passes a single-site run with another site's Origin", TestSiteCheck.testServedSitePasses);
+test("facts give the page check what the file check found", TestSiteCheck.testFacts);
+test("the page to open is the page given, or the site's folder for a network URL or file", TestSiteCheck.testPageUrl);
+test("router facts give llm_router's fields as the page check uses them", TestSiteCheck.testRouterFacts);
+test("there are no facts when no network was loaded", TestSiteCheck.testNoFactsWithoutNetworks);
+test("facts join every network's partners, MCP servers and models", TestSiteCheck.testFactsJoinNetworks);
+test("facts say when the site is on this computer", TestSiteCheck.testFactsOnLoopback);
+test("one grounded network grounds the site, so another network's REVIEW becomes INFO", TestSiteCheck.testGroundingPerSite);

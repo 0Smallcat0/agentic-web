@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in to Quay Street Bakery</title>
+    <link rel="stylesheet" href="chat.css">
+  </head>
+  <body>
+    <header>
+      <h1>Quay Street Bakery</h1>
+    </header>
+    <main>
+      <h2>Sign in to use the bakery assistant</h2>
+      <form action="/account/session" method="post">
+        <p>
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" required>
+        </p>
+        <p>
+          <label for="password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </p>
+        <button type="submit">Sign in</button>
+      </form>
+    </main>
+  </body>
+</html>

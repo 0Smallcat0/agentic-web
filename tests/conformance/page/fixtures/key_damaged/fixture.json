@@ -1,0 +1,19 @@
+{
+  "about": "markup_question whose page changes the visitor's key before sending it: the Authorization header reads \"Bearer Bearer <key>\".",
+  "test": "page_real.test.mjs",
+  "expect": "With the stand-in answering unauthorized and the fresh control working: page.model FAIL keyDamaged.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"auth\": \"bearer\"",
+      "to": "\"auth\": \"bearer\",\n    \"authPrefix\": \"Bearer Bearer \""
+    }
+  ],
+  "standIn": {
+    "STANDIN": {
+      "next": "unauthorized",
+      "control": "ok"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "about": "markup_question whose model requests ask for three answers (n: 3), more than the check pays for.",
+  "test": "page_real.test.mjs",
+  "expect": "No real request is sent; page.model INFO costSkipped (asks for 3 answers).",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"auth\": \"bearer\"",
+      "to": "\"auth\": \"bearer\",\n    \"extraBody\": {\n      \"n\": 3\n    }"
+    }
+  ]
+}

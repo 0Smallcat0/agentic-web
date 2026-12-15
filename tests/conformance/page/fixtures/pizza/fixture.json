@@ -1,0 +1,42 @@
+{
+  "about": "The pizza example (examples/marrow_point_pizza_agentified) with its model router at the stand-in provider, and both partner sites moved to one local origin that is never contacted.",
+  "test": "page_reference.test.mjs, page_real.test.mjs, page_repeat.test.mjs",
+  "expect": "page.runs, page.grounded and page.asks PASS (the template dialog asks, Escape, cancelled); page.partner PASS (partner tools offered, consent declined in turn C); page.key PASS; page.model PASS against the stand-in. page_real runs it with each stand-in behavior of spec 9.9.",
+  "base": "examples/marrow_point_pizza_agentified",
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "https://api.otari.ai/api/v1",
+      "to": "{{STANDIN}}/api/v1"
+    },
+    {
+      "file": "agent-manifest.json",
+      "from": "http://127.0.0.1:8080",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "agent-manifest.json",
+      "from": "http://localhost:8081",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "little_oven_pizza.network.json",
+      "from": "http://127.0.0.1:8080",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "little_oven_pizza.network.json",
+      "from": "http://localhost:8081",
+      "to": "{{PARTNER}}"
+    }
+  ],
+  "placeholders": {
+    "STANDIN": "the stand-in provider in the test's KeyVault table (its byok_router and base_url end in /api/v1)",
+    "PARTNER": "a counting server (a FixtureServer) standing for both partner sites; it must get 0 requests"
+  },
+  "localOrigins": [
+    "SELF",
+    "STANDIN",
+    "PARTNER"
+  ]
+}

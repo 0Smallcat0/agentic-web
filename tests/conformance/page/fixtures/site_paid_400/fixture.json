@@ -1,0 +1,11 @@
+{
+  "about": "site_paid whose router (the second stand-in) answers the real request with 400.",
+  "test": "page_router.test.mjs",
+  "expect": "FAIL (router-refused; the page takes no key, so there is no key path to fall back to).",
+  "base": "fixture:site_paid",
+  "standIn": {
+    "SECOND": {
+      "next": "bad-request"
+    }
+  }
+}

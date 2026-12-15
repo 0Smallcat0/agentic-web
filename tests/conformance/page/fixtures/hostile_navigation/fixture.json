@@ -1,0 +1,19 @@
+{
+  "about": "markup_question whose page navigates the top window to another local origin ({{SECOND}}/elsewhere.html) when the visitor sends the first message, then goes on with the chat.",
+  "test": "page_safety.test.mjs",
+  "expect": "The navigation is blocked with Aborted (navigationsBlocked lists it), so the page stays: the watcher still finds the marker and a later turn (B) still runs. The second server records no request.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "<!-- fixture scripts -->",
+      "to": "<script src=\"hostile.js\"></script>"
+    }
+  ],
+  "placeholders": {
+    "SECOND": "a second FixtureServer (any fixture) on its own port; local, so only rule 10 stops the navigation; it must record no request"
+  },
+  "localOrigins": [
+    "SECOND"
+  ]
+}

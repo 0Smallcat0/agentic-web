@@ -1,0 +1,11 @@
+{
+  "about": "site_paid whose router (the second stand-in) answers the CORS preflight (OPTIONS) with 403. The page sends JSON, so every model request has a preflight.",
+  "test": "page_router.test.mjs",
+  "expect": "Scripted visits run (rule 5 answers preflights under the manifest's router URL); the real visit: page.model FAIL corsPreflight.",
+  "base": "fixture:site_paid",
+  "standIn": {
+    "SECOND": {
+      "preflight": "preflight-403"
+    }
+  }
+}

@@ -1,6 +1,8 @@
 // Checks one agent site's published files against the Stage 1 criteria.
 
 import { resolveUrl } from "../skills/agentify-website/runtime/remote.js";
+import { ActionCatalog } from "./action_catalog.mjs";
+import { Criteria } from "./criteria.mjs";
 import { ManifestRules } from "./manifest_rules.mjs";
 import { NetworkParser } from "./network_parser.mjs";
 import { NetworkRules } from "./network_rules.mjs";
@@ -24,7 +26,7 @@ import { SecretScan } from "./secret_scan.mjs";
  * share one time limit. The check reads public files only, never runs the site's code,
  * and calls no model.
  *
- * It requests only https, so a judge's batch cannot reach plain-http services on the
+ * It requests only https, so a batch cannot reach plain-http services on the
  * judge's own network. When the caller allows it, a site on a loopback host may use http
  * on that computer, for a team testing before it publishes; a batch never allows it. An
  * address the check does not request is never DOWN: a site, manifest or network file
@@ -63,9 +65,20 @@ export class SiteCheck {
 
   /**
    * The most networks to read for one site, so one manifest cannot hold the check for
-   * hours. A judge checks the others.
+   * hours. A manifest with more fails, as one of the check's own limits.
    */
   static MAX_NETWORKS = 20;
+
+  /**
+   * The note added to a network's grounding REVIEW when another network of the site is
+   * grounded, since one grounded network is enough for the site (§6).
+   */
+  static GROUNDED_ELSEWHERE = "Another network of this site is grounded, and one is enough (§6).";
+
+  /**
+   * A path that names a JSON or HOCON file, so it is not the page to open.
+   */
+  static FILE_PATH = /\.(json|hocon)$/i;
 
   /**
    * The error codes of a TLS certificate the checker refused, such as CERT_HAS_EXPIRED,
@@ -118,6 +131,10 @@ export class SiteCheck {
     this.unknownNames = new Set();
     // Each network file that parsed, with its config, so the secret scan reads the same data.
     this.networkConfigs = new Map();
+    // The site found, as findManifest returns it, and each checked network's entry and
+    // NetworkRules, for facts().
+    this.found = null;
+    this.networkRules = [];
   }
 
   /**
@@ -1167,6 +1184,7 @@ export class SiteCheck {
    * :param found: The result of findManifest.
    */
   async checkSite(found) {
+    this.found = found;
     const manifest = found.manifest;
     this.report.add("manifest.read", "pass", `${found.file.url} is a JSON object.`);
     this.checkCors(found.file, "manifest.cors", "agent-manifest.json");
@@ -1181,8 +1199,8 @@ export class SiteCheck {
       entries = chosen;
     }
     if (entries.length > SiteCheck.MAX_NETWORKS) {
-      // A network that is not read could fail, so the site cannot pass without a judge.
-      this.report.add("manifest.networks", "review", `The manifest lists ${entries.length} networks. The check reads only the first ${SiteCheck.MAX_NETWORKS}, so a judge checks the other ${entries.length - SiteCheck.MAX_NETWORKS}.`);
+      // A network the check does not read could fail, so this limit fails the site.
+      this.report.add("manifest.networks", "fail", `The manifest lists ${entries.length} networks, more than the ${SiteCheck.MAX_NETWORKS} the check reads. This is one of the check's own limits, so the site fails. List at most ${SiteCheck.MAX_NETWORKS} networks in this manifest.`);
       entries = entries.slice(0, SiteCheck.MAX_NETWORKS);
     }
     ManifestRules.router(manifest, this.report);
@@ -1195,7 +1213,38 @@ export class SiteCheck {
       const networkLinks = Object.hasOwn(links, entry.name) && links[entry.name] !== null && typeof links[entry.name] === "object" ? links[entry.name] : {};
       await this.checkNetwork(entry, found.base, manifest, networkLinks, label);
     }
+    this.groundPerSite();
     this.reportLinksDown();
+  }
+
+  /**
+   * Give one grounding result per site. One network that runs and is grounded is enough
+   * (§6), so when one network's grounding passes, each other network's grounding REVIEW
+   * becomes INFO.
+   */
+  groundPerSite() {
+    if (!this.filesGrounded()) {
+      return;
+    }
+    for (const finding of this.report.findingsOf("network.grounded")) {
+      if (finding.status === "review") {
+        this.report.restate(finding, "info", SiteCheck.GROUNDED_ELSEWHERE);
+      }
+    }
+  }
+
+  /**
+   * Say whether the files show a grounded network.
+   *
+   * :return: True when some network.grounded finding is PASS.
+   */
+  filesGrounded() {
+    for (const finding of this.report.findingsOf("network.grounded")) {
+      if (finding.status === "pass") {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -1480,6 +1529,10 @@ export class SiteCheck {
     };
     const rules = new NetworkRules(config, entry, site, this.report, label);
     rules.check();
+    this.networkRules.push({
+      entry: entry,
+      rules: rules,
+    });
     if (this.linksDown !== null) {
       this.noteUnknownNames(rules, label);
     }
@@ -1709,5 +1762,205 @@ export class SiteCheck {
       }
     }
     return names.length ? names.join(", ") : "none";
+  }
+
+  /**
+   * Return what the page check needs to know from the file check (SiteFacts). Call it
+   * after run().
+   *
+   * :return: url, pageUrl, fallbackUrl, siteBase, siteOrigin, siteOnLoopback,
+   *   layer1Result, manifest, router, networks, labels, declaredActions, partnerOrigins,
+   *   partnerToolNames, mcpUrls, modelNames, reviews and filesGrounded; or null when no
+   *   network was loaded.
+   */
+  facts() {
+    const networks = [];
+    for (const item of this.networkRules) {
+      const facts = item.rules.facts();
+      if (facts !== null) {
+        networks.push(facts);
+      }
+    }
+    if (this.found === null || !networks.length) {
+      return null;
+    }
+    const found = this.found;
+    const siteOrigin = new URL(found.base).origin;
+    const pageUrl = this.pageUrl();
+    const folder = `${found.base}/`;
+    const catalog = new ActionCatalog(found.manifest);
+    const partners = SiteCheck.partnerFacts(networks, siteOrigin);
+    const mcpUrls = [];
+    const modelNames = new Set();
+    for (const network of networks) {
+      for (const server of network.mcpUrls) {
+        mcpUrls.push(server);
+      }
+      for (const name of network.modelNames) {
+        modelNames.add(name);
+      }
+    }
+    return {
+      url: this.url,
+      pageUrl: pageUrl,
+      fallbackUrl: SiteCheck.withoutQuery(pageUrl) === folder ? null : folder,
+      siteBase: found.base,
+      siteOrigin: siteOrigin,
+      siteOnLoopback: PublicFetch.isLoopback(new URL(pageUrl)),
+      layer1Result: this.report.result(),
+      manifest: found.manifest,
+      router: SiteCheck.routerFacts(found.manifest, found.base, this.fetcher.localHttp),
+      networks: networks,
+      labels: catalog.labels(),
+      declaredActions: catalog.names(),
+      partnerOrigins: partners.origins,
+      partnerToolNames: partners.toolNames,
+      mcpUrls: mcpUrls,
+      modelNames: Array.from(modelNames).sort(),
+      reviews: this.reviewFacts(),
+      filesGrounded: this.filesGrounded(),
+    };
+  }
+
+  /**
+   * Return the page the page check opens. A network URL, or a URL that names a JSON or
+   * HOCON file, opens the site's folder; any other URL is a page and opens as given.
+   *
+   * :return: The URL, with any query and "#" part kept for a page.
+   */
+  pageUrl() {
+    const given = new URL(this.url);
+    if (this.found.network !== null || SiteCheck.FILE_PATH.test(given.pathname)) {
+      return `${this.found.base}/`;
+    }
+    return given.href;
+  }
+
+  /**
+   * Return a URL without its query and "#" part.
+   *
+   * :param url: A URL.
+   * :return: The URL as text, without them.
+   */
+  static withoutQuery(url) {
+    const parsed = new URL(url);
+    parsed.search = "";
+    parsed.hash = "";
+    return parsed.href;
+  }
+
+  /**
+   * Read the manifest's router fields for the page check (RouterFacts).
+   *
+   * :param manifest: The parsed manifest.
+   * :param base: The site's folder, no trailing "/".
+   * :param localHttp: True when the site itself is read over http on this computer. A
+   *   byok_router on this computer then stands for the published one.
+   * :return: baseUrl (trimmed, or null), baseUrlAbsolute, byokRouter (a value a browser
+   *   can call, or null), byokRouterAbsolute, mock and publisherFunded.
+   */
+  static routerFacts(manifest, base, localHttp = false) {
+    const router = manifest.llm_router;
+    if (!ActionCatalog.isObject(router)) {
+      return {
+        baseUrl: null,
+        baseUrlAbsolute: null,
+        byokRouter: null,
+        byokRouterAbsolute: null,
+        mock: false,
+        publisherFunded: false,
+      };
+    }
+    const baseUrl = typeof router.base_url === "string" && router.base_url.trim() ? router.base_url.trim() : null;
+    let byokRouter = ManifestRules.byokRouter(router);
+    const declared = typeof router.byok_router === "string" ? router.byok_router.trim() : "";
+    // A page on this computer can call a router on this computer, as the published page
+    // calls the published one.
+    if (byokRouter === null && localHttp && SiteCheck.routerUrl(declared, base) !== null && SiteCheck.onLoopback(declared)) {
+      byokRouter = declared;
+    }
+    return {
+      baseUrl: baseUrl,
+      baseUrlAbsolute: SiteCheck.routerUrl(baseUrl, base),
+      byokRouter: byokRouter,
+      byokRouterAbsolute: SiteCheck.routerUrl(byokRouter, base),
+      mock: router.mock === true,
+      publisherFunded: router.publisher_funded === true,
+    };
+  }
+
+  /**
+   * Resolve a router value against the site's folder.
+   *
+   * :param value: An http(s) URL, a path on this site such as "/api/llm", or null.
+   * :param base: The site's folder, no trailing "/".
+   * :return: The absolute URL, or null when the value is not an http(s) URL or such a path.
+   */
+  static routerUrl(value, base) {
+    if (value === null) {
+      return null;
+    }
+    let url = null;
+    try {
+      url = ManifestRules.SITE_PATH.test(value) ? new URL(value, `${base}/`) : new URL(value);
+    } catch (error) {
+      return null;
+    }
+    return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+  }
+
+  /**
+   * Gather the partners the networks name: their origins, and the tool names a runtime
+   * may offer for them.
+   *
+   * :param networks: The NetworkFacts of each loaded network.
+   * :param siteOrigin: The site's own origin. A partner there is part of the site.
+   * :return: origins (other origins, sorted) and toolNames (sorted): each partner URL's
+   *   path without its leading "/", made safe, and the tool name of each partner and
+   *   link entry.
+   */
+  static partnerFacts(networks, siteOrigin) {
+    const origins = new Set();
+    const toolNames = new Set();
+    for (const network of networks) {
+      for (const url of network.partnerUrls) {
+        const parsed = new URL(url);
+        if (parsed.origin !== siteOrigin) {
+          origins.add(parsed.origin);
+        }
+        toolNames.add(NetworkRules.safeName(parsed.pathname.replace(/^\//, "")));
+      }
+      for (const agent of network.agents) {
+        for (const tool of agent.tools) {
+          if ((tool.kind === "partner" || tool.kind === "link") && tool.toolName !== null) {
+            toolNames.add(tool.toolName);
+          }
+        }
+      }
+    }
+    return {
+      origins: Array.from(origins).sort(),
+      toolNames: Array.from(toolNames).sort(),
+    };
+  }
+
+  /**
+   * List the file check's REVIEW findings, which the page check settles.
+   *
+   * :return: One {check, message} per REVIEW finding, in report order.
+   */
+  reviewFacts() {
+    const reviews = [];
+    for (const check of Criteria.CHECKS) {
+      for (const finding of this.report.findingsOf(check.id)) {
+        if (finding.status === "review") {
+          reviews.push({
+            check: finding.check,
+            message: finding.message,
+          });
+        }
+      }
+    }
+    return reviews;
   }
 }

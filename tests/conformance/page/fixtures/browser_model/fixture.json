@@ -1,0 +1,16 @@
+{
+  "about": "A bakery page that claims a model in the browser: the manifest's base_url is browser://local, the page has no key field, and a small script answers every message itself.",
+  "test": "page_failures.test.mjs",
+  "expect": "page.runs FAIL browserModel (B4).",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "\"base_url\": \"{{STANDIN}}/api/v1\",\n    \"mock\": false,\n    \"byok_router\": \"{{STANDIN}}/api/v1\"",
+      "to": "\"base_url\": \"browser://local\",\n    \"mock\": false"
+    }
+  ],
+  "placeholders": {
+    "STANDIN": null
+  }
+}

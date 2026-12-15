@@ -1,0 +1,29 @@
+{
+  "about": "markup_question as a site that pays for its model: llm_router.publisher_funded is true, base_url is a second stand-in provider that is not in the KeyVault table ({{SECOND}}/api/v1), and the page has no key field. It sends its model requests there with no key.",
+  "test": "page_router.test.mjs",
+  "expect": "The no-key path; page.model PASS (router-pass) from the second stand-in's ok-stream.",
+  "base": "fixture:markup_question",
+  "layers": [
+    "_shared/no_key"
+  ],
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "\"base_url\": \"{{STANDIN}}/api/v1\",\n    \"mock\": false,\n    \"byok_router\": \"{{STANDIN}}/api/v1\"",
+      "to": "\"base_url\": \"{{SECOND}}/api/v1\",\n    \"mock\": false,\n    \"publisher_funded\": true"
+    }
+  ],
+  "placeholders": {
+    "SECOND": "a second StandInProvider that is not in the test's KeyVault table, so its origin is not a known provider",
+    "STANDIN": null
+  },
+  "localOrigins": [
+    "SELF",
+    "SECOND"
+  ],
+  "standIn": {
+    "SECOND": {
+      "next": "ok-stream"
+    }
+  }
+}

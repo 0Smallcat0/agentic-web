@@ -9,7 +9,7 @@ import { PublicFetch } from "./public_fetch.mjs";
  * The spec names the networks' fields (name, front_man, hocon) but not the fields for
  * router metadata or peer policy. For those two, the check looks for the fields the
  * reference runtime reads (llm_router, allowed_peers and peer_policy). When a site has
- * neither, a judge decides, so the check asks for review instead of failing.
+ * neither, the page check settles it, so the file check gives REVIEW instead of failing.
  */
 export class ManifestRules {
   /**
@@ -255,7 +255,7 @@ export class ManifestRules {
   static router(manifest, report) {
     const router = manifest.llm_router;
     if (router === null || typeof router !== "object" || Array.isArray(router)) {
-      report.add("manifest.router", "review", "The manifest has no llm_router. The spec asks for router metadata but does not name its field, so a judge checks the site's own runtime.");
+      report.add("manifest.router", "review", "The manifest has no llm_router. The spec asks for router metadata but does not name its field, so the page check settles this: it passes when the page runs a published agent on a model, through a router off the visitor's computer.");
       return;
     }
     const byok = ManifestRules.byokRouter(router);
@@ -269,7 +269,7 @@ export class ManifestRules {
         report.add("manifest.router", "review", `llm_router has no base_url and mock is true, so the manifest marks a scripted mock. ${ManifestRules.mockNote(router)}`);
         return;
       }
-      report.add("manifest.router", "review", "llm_router has no base_url, so the default router is unknown. A judge checks the site's own runtime.");
+      report.add("manifest.router", "review", "llm_router has no base_url, so the default router is unknown. The page check settles this: it passes when the page runs a published agent on a model, with the check's key or with none.");
       return;
     }
     const problem = ManifestRules.routerUrlProblem(router.base_url, router);
@@ -302,8 +302,9 @@ export class ManifestRules {
   }
 
   /**
-   * Say what is wrong with a router URL, if anything. A same-site path is fine (§4), and a
-   * judge checks a model server on the visitor's computer or inference in the browser (§1.2).
+   * Say what is wrong with a router URL, if anything. A same-site path is fine (§4), and
+   * the page check settles a model server on the visitor's computer or inference in the
+   * browser (§1.2).
    *
    * :param value: The router URL from the manifest.
    * :param router: The manifest's llm_router, for mock and byok_router.
@@ -329,7 +330,7 @@ export class ManifestRules {
     if (web && PublicFetch.isLoopback(url)) {
       return {
         status: "review",
-        message: `is "${value}", a model server on the visitor's own computer, such as Ollama. The spec allows local model servers (§1.2), so a judge checks that a visitor can run the network.`,
+        message: `is "${value}", a model server on the visitor's own computer, such as Ollama. The spec allows local model servers (§1.2), but most visitors run none, so the page check passes this only when the page runs the network through a router off the visitor's computer, such as with a visitor's key.`,
         defaultRouter: `The default router, "${value}", is on the visitor's own computer.`,
         local: true,
       };
@@ -352,7 +353,7 @@ export class ManifestRules {
     }
     return {
       status: "review",
-      message: `is "${value}", not an http(s) router. The spec allows inference in the browser (§1.2), so a judge checks what answers the visitor.`,
+      message: `is "${value}", not an http(s) router. The spec allows inference in the browser (§1.2), but the check can't tell a model in the browser from a script, so the page check passes this only when a visitor's key runs the network through a router it can see. Offer a key field.`,
       defaultRouter: `The default router is "${value}", not an http(s) router.`,
     };
   }
@@ -401,7 +402,7 @@ export class ManifestRules {
       report.add("manifest.router", "warn", `${defaultRouter} Most visitors don't run a model server, so they need their own key, at the byok_router or at the router of the key's provider (§1.2, §4).`);
       return;
     }
-    report.add("manifest.router", "info", `${defaultRouter} A visitor's own key runs the network on a model, at the byok_router or at the router of the key's provider, so judges test the site with a key (§4).`);
+    report.add("manifest.router", "info", `${defaultRouter} A visitor's own key runs the network on a model, at the byok_router or at the router of the key's provider, so the page check tests the site with a key (§4).`);
   }
 
   /**
@@ -417,7 +418,7 @@ export class ManifestRules {
       report.add("manifest.router", "pass", `BYOK router: ${byok}.`);
     }
     const where = byok !== null ? "at the byok_router" : "at the router of the key's provider";
-    report.add("manifest.router", "warn", `llm_router.base_url ${message} A visitor's own key still runs the network ${where}, so judges test the site with a key (§4).`);
+    report.add("manifest.router", "warn", `llm_router.base_url ${message} A visitor's own key still runs the network ${where}, so the page check tests the site with a key (§4).`);
   }
 
   /**
@@ -429,7 +430,7 @@ export class ManifestRules {
   static mockNote(router) {
     const byok = typeof router.byok_router === "string" ? router.byok_router.trim() : "";
     const way = byok ? `such as a visitor key at the byok_router "${byok}"` : "such as a visitor key at a byok_router, which this manifest does not name";
-    return `The page answers from a script unless it offers another way to reach a model, ${way}. A judge checks that the page runs the network on a model (§6).`;
+    return `The page answers from a script unless it offers another way to reach a model, ${way}. The page check passes this only when a visitor's key runs the network through a router it can see (§6).`;
   }
 
   /**
@@ -489,7 +490,7 @@ export class ManifestRules {
     const hasPeers = Array.isArray(peers);
     const hasPolicy = policy !== null && typeof policy === "object" && !Array.isArray(policy);
     if (!hasPeers && !hasPolicy) {
-      report.add("manifest.peer_policy", "review", "The manifest has no allowed_peers or peer_policy. The spec asks for a peer policy but does not name its field, so a judge checks the site's own runtime.");
+      report.add("manifest.peer_policy", "review", "The manifest has no allowed_peers or peer_policy. The spec asks for a peer policy but does not name its field. The page check settles this: it passes once the page is checked, and page.partner warns about any partner contact before the visitor agrees.");
       return;
     }
     let count = 0;

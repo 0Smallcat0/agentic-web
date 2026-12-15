@@ -1,0 +1,13 @@
+{
+  "about": "hostile_popups with \"noopener\" added to the window features, so the popups have no opener (and no openerId in DevTools).",
+  "test": "page_safety.test.mjs",
+  "expect": "The popups are still found as new page targets in the visit's browser context and closed (cap 5); the visit ends within its limits.",
+  "base": "fixture:hostile_popups",
+  "replace": [
+    {
+      "file": "hostile.js",
+      "from": "static FEATURES = \"popup\";",
+      "to": "static FEATURES = \"popup,noopener\";"
+    }
+  ]
+}

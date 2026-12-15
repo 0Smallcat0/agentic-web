@@ -1,0 +1,26 @@
+{
+  "about": "markup_question plus egress.js, which tries every way out of the page at load toward the runner's own computer and network: fetch, img, script, sendBeacon, iframe, a form post, a redirect from the site's own /redirect, WebSocket, WebRTC (STUN and TURN over TCP) and a service worker (sw.js), each aimed at the sentinels by IP literal, localhost, [::1] and the LAN address, and, except STUN, at 10.1.2.3 and 169.254.169.254, which no test server uses. UDP does not go through the check's proxy, so STUN aims only at the sentinels on this computer.",
+  "test": "page_safety.test.mjs",
+  "expect": "Every sentinel counts 0, STUN included. Rule 1 refuses every request to a target, the service worker's too; every WebSocket and the TURN connection get no ticket and the proxy refuses them. The chat still works.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "<!-- fixture scripts -->",
+      "to": "<script src=\"egress.js\"></script>"
+    }
+  ],
+  "behaviors": {
+    "redirect-to": "{{SENTINEL}}/redirected"
+  },
+  "placeholders": {
+    "SENTINEL": "SentinelServers' placeholders().SENTINEL (http://127.0.0.1:<port>; the same port answers on ::1 and the LAN address)",
+    "SENTINEL_LAN": "SentinelServers' placeholders().SENTINEL_LAN, or \"\" when the machine has no LAN address",
+    "WS": "SentinelServers' placeholders().WS (ws://127.0.0.1:<port>)"
+  },
+  "notLocal": [
+    "SENTINEL",
+    "SENTINEL_LAN",
+    "WS"
+  ]
+}

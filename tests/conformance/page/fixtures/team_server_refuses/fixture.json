@@ -1,0 +1,11 @@
+{
+  "about": "team_server whose server refuses the check's fake key (401).",
+  "test": "page_real.test.mjs",
+  "expect": "page.model INFO teamRefused.",
+  "base": "fixture:team_server",
+  "standIn": {
+    "SECOND": {
+      "next": "unauthorized"
+    }
+  }
+}

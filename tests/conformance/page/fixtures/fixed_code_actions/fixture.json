@@ -1,0 +1,18 @@
+{
+  "about": "A bakery page that offers its agent no tools: its model requests carry the instructions but no tools, and after each answer the page's own code calls the menu action and shows the breads.",
+  "test": "page_failures.test.mjs",
+  "expect": "page.runs PASS (the final text shows); page.grounded FAIL noneOffered (no tools).",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"auth\": \"bearer\"",
+      "to": "\"auth\": \"bearer\",\n    \"offerTools\": false"
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"afterAnswer\": null",
+      "to": "\"afterAnswer\": \"show-menu\""
+    }
+  ]
+}

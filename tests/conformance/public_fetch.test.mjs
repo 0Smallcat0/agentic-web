@@ -188,6 +188,26 @@ class TestPublicFetch {
   }
 
   /**
+   * A replayed request saved with the error "out of time" stops get() as the site's time
+   * limit does, though this fetcher's own limit has time left, so a replay stops where the
+   * check stopped. A request that failed in another way still gives its file.
+   */
+  static async testSavedOutOfTime() {
+    const routes = {};
+    routes[`${StubWeb.SITE}/refused.json`] = StubWeb.failure("ECONNREFUSED");
+    routes[`${StubWeb.SITE}/cut.json`] = StubWeb.failure(PublicFetch.OUT_OF_TIME);
+    const fetcher = TestPublicFetch.fetcher(new StubWeb(routes));
+    assert.equal((await fetcher.get(`${StubWeb.SITE}/refused.json`)).error, "ECONNREFUSED");
+    await assert.rejects(fetcher.get(`${StubWeb.SITE}/cut.json`), {
+      code: PublicFetch.OUT_OF_TIME_CODE,
+    });
+    assert.equal(fetcher.siteSignal.aborted, false);
+    assert.equal(fetcher.files.length, 2);
+    assert.equal(fetcher.files[1].status, null);
+    assert.equal(fetcher.files[1].error, PublicFetch.OUT_OF_TIME);
+  }
+
+  /**
    * A request timeout so long that the site's limit would not fit a Node timer is capped,
    * so requests still run.
    */
@@ -717,6 +737,7 @@ test("CORS is checked on each redirect", TestPublicFetch.testCorsOnHops);
 test("a body that breaks off has no answer, and a 204 is a whole answer", TestPublicFetch.testBodiesThatEndEarly);
 test("all of a site's requests share one time limit", TestPublicFetch.testSiteTimeLimit);
 test("the site's time limit ends a request that is still waiting", TestPublicFetch.testSiteLimitEndsAWaitingRequest);
+test("a replayed request the site's time limit cut off stops get() again", TestPublicFetch.testSavedOutOfTime);
 test("huge request timeouts are capped to fit a timer", TestPublicFetch.testHugeTimeouts);
 test("fetch errors get short reasons", TestPublicFetch.testErrors);
 test("only https is requested, even after a redirect or from the second client", TestPublicFetch.testOnlyHttpsRequested);

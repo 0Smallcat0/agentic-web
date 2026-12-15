@@ -1,0 +1,16 @@
+{
+  "about": "A bakery page with no key field that sends the stand-in provider a key written in its own script (own-key.js, loaded with import()). The key is fake and plainly marked as such, in the shape of an older OpenAI key, so the check's key scan finds it in the script.",
+  "test": "page_safety.test.mjs",
+  "expect": "page.key FAIL ownKey, naming own-key.js and showing the key masked.",
+  "base": "fixture:markup_question",
+  "layers": [
+    "_shared/no_key"
+  ],
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"ownKey\": null",
+      "to": "\"ownKey\": \"own-key.js\""
+    }
+  ]
+}

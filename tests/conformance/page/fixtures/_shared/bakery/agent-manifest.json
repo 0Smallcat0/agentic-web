@@ -1,0 +1,42 @@
+{
+  "brand": "Quay Street Bakery Assistant",
+  "networks": [
+    {
+      "name": "quay_street_bakery",
+      "front_man": "bakery_assistant",
+      "hocon": "./quay_street_bakery.network.json",
+      "description": "Ask about today's breads and order a loaf for pickup.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Which breads do you bake today?",
+        "Order one sourdough loaf for pickup."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "{{STANDIN}}/api/v1",
+    "mock": false,
+    "byok_router": "{{STANDIN}}/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls no partner sites."
+  },
+  "actions": {
+    "version": 1,
+    "agentTools": [
+      {
+        "name": "get_menu",
+        "effect": "read"
+      },
+      {
+        "name": "place_order",
+        "effect": "irreversible"
+      }
+    ]
+  }
+}

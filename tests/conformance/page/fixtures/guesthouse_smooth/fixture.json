@@ -1,0 +1,22 @@
+{
+  "about": "The guesthouse fixture with smooth scrolling and a tall space above the page, so the reference panel starts below the fold, as on many submitted sites. The check must scroll each control into view at once, or its click lands where the control was before the page scrolled.",
+  "test": "page_reference.test.mjs",
+  "expect": "The key is saved after the reload, and the page passes as the guesthouse does.",
+  "base": "fixture:guesthouse",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "</head>",
+      "to": "<style>html { scroll-behavior: smooth; } body::before { content: \"\"; display: block; height: 2400px; }</style></head>"
+    }
+  ],
+  "placeholders": {
+    "STANDIN": "the stand-in provider in the test's KeyVault table",
+    "PARTNER": "a counting server (a FixtureServer) standing for both partner sites; it must get 0 requests"
+  },
+  "localOrigins": [
+    "SELF",
+    "STANDIN",
+    "PARTNER"
+  ]
+}

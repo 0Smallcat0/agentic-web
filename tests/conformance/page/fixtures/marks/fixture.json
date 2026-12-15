@@ -1,0 +1,6 @@
+{
+  "about": "markup_question with controls the generic search cannot find: a plain text key field and message box with no label, placeholder or telling name, in containers with neutral names, and buttons that read only \"OK\" and an arrow. Each carries a data-agent-check mark (key, key-save, input, send).",
+  "test": "page_custom.test.mjs",
+  "expect": "The layout is marks; PASS.",
+  "base": "fixture:markup_question"
+}

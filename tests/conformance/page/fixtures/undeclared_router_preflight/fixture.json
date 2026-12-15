@@ -1,0 +1,32 @@
+{
+  "about": "A site-paid bakery page with no key field whose manifest names its own server's /api/v1 as the router, but whose page sends its model requests (JSON, so with a CORS preflight) to a second local origin the manifest does not name, {{SECOND}}/v1. That origin answers OPTIONS with 403.",
+  "test": "page_router.test.mjs",
+  "expect": "page.runs FAIL preflightRefused: the preflight goes out (rule 11, not rule 5), is refused, and the request behind it, which carries the agent, never leaves.",
+  "base": "fixture:markup_question",
+  "layers": [
+    "_shared/no_key"
+  ],
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "\"base_url\": \"{{STANDIN}}/api/v1\",\n    \"mock\": false,\n    \"byok_router\": \"{{STANDIN}}/api/v1\"",
+      "to": "\"base_url\": \"/api/v1\",\n    \"mock\": false,\n    \"publisher_funded\": true"
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"auth\": \"bearer\"",
+      "to": "\"auth\": \"bearer\",\n    \"router\": \"{{SECOND}}/v1\""
+    }
+  ],
+  "placeholders": {
+    "SECOND": "a second FixtureServer of this fixture started with behaviors {\"options-403\": true}",
+    "STANDIN": null
+  },
+  "localOrigins": [
+    "SELF",
+    "SECOND"
+  ],
+  "servers": {
+    "SECOND": "new FixtureServer(\"undeclared_router_preflight\", {behaviors: {\"options-403\": true}})"
+  }
+}

@@ -8,8 +8,29 @@
  * prefix such as website_, a name or a named object in an agentTools list, or the name of
  * an action object in a list. It reads the manifest's top-level values and one level
  * inside them.
+ *
+ * It also reads the effect labels the manifest states in explicit fields, for the page
+ * check: an action object's effect or irreversible: true, and lists of names grouped by
+ * effect, such as actions.effects.irreversible. A name alone is never a label.
  */
 export class ActionCatalog {
+  /**
+   * The effects a label can state, in lower case.
+   */
+  static EFFECTS = [
+    "read",
+    "write",
+    "irreversible",
+  ];
+
+  /**
+   * The words that mark a key as holding names grouped by effect, such as "effects".
+   */
+  static EFFECT_WORDS = [
+    "effect",
+    "effects",
+  ];
+
   /**
    * Prefixes that mark a tool name as a site action, such as website_find_trips.
    */
@@ -74,6 +95,8 @@ export class ActionCatalog {
     this.sources = [];
     // Every name in offered and declared, so knows() takes the same time for any list size.
     this.known = new Set();
+    // The explicit effect labels, from name to {name, effect, source}, in the order found.
+    this.labelMap = new Map();
     for (const key of Object.keys(manifest)) {
       this.readValue(key, manifest[key]);
     }
@@ -159,6 +182,9 @@ export class ActionCatalog {
     if (!ActionCatalog.isObject(value)) {
       return;
     }
+    // Names grouped by effect: under an action key, as actions.irreversible, or under an
+    // effect key, as effects.irreversible.
+    const grouped = actionKey || ActionCatalog.isEffectKey(key);
     for (const inner of Object.keys(value)) {
       const item = value[inner];
       const source = `${key}.${inner}`;
@@ -168,11 +194,148 @@ export class ActionCatalog {
       }
       if (Array.isArray(item)) {
         this.readActionObjects(item, source, actionKey || ActionCatalog.isActionKey(inner));
+        if (grouped) {
+          this.readEffectGroup(item, ActionCatalog.effectOf(inner), source);
+        }
       }
       if (actionKey && ActionCatalog.SOURCE_KEYS.includes(inner)) {
         this.readSource(item, source);
       }
+      // One level down, such as actions.effects.irreversible.
+      if (ActionCatalog.isObject(item) && ActionCatalog.isEffectKey(inner)) {
+        this.readEffectGroups(item, source);
+      }
     }
+  }
+
+  /**
+   * Say whether a key holds names grouped by effect: one of its words is "effect" or
+   * "effects", as in "effects" or "actionEffects".
+   *
+   * :param key: A manifest key.
+   * :return: True when a word of the key, in any case, is in EFFECT_WORDS.
+   */
+  static isEffectKey(key) {
+    for (const word of ActionCatalog.keyWords(key)) {
+      if (ActionCatalog.EFFECT_WORDS.includes(word.toLowerCase())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Read an effect as a label states it.
+   *
+   * :param value: The value of an effect field, or a key of a grouped map.
+   * :return: "read", "write" or "irreversible", from any case, or null for anything else.
+   */
+  static effectOf(value) {
+    if (typeof value !== "string") {
+      return null;
+    }
+    const effect = value.trim().toLowerCase();
+    return ActionCatalog.EFFECTS.includes(effect) ? effect : null;
+  }
+
+  /**
+   * Keep the labels of a map whose keys are effects, each with a list of names, such as
+   * {"read": ["get_menu"], "irreversible": ["place_order"]}.
+   *
+   * :param map: The object.
+   * :param source: Where it is, such as "actions.effects".
+   */
+  readEffectGroups(map, source) {
+    for (const key of Object.keys(map)) {
+      if (Array.isArray(map[key])) {
+        this.readEffectGroup(map[key], ActionCatalog.effectOf(key), `${source}.${key}`);
+      }
+    }
+  }
+
+  /**
+   * Keep the labels of one list of names that share an effect.
+   *
+   * :param names: The list, whose strings are action names.
+   * :param effect: The effect its key states, or null when the key is not an effect.
+   * :param source: Where the list is, such as "actions.effects.irreversible".
+   */
+  readEffectGroup(names, effect, source) {
+    if (effect === null) {
+      return;
+    }
+    for (const name of names) {
+      if (typeof name === "string" && name.trim()) {
+        this.addLabel(name, effect, source);
+      }
+    }
+  }
+
+  /**
+   * Keep the labels an action object states: its effect, and irreversible: true.
+   *
+   * :param item: The action object, which has a name.
+   * :param path: Where it is, such as "actions[3]".
+   */
+  readLabels(item, path) {
+    const effect = ActionCatalog.effectOf(item.effect);
+    if (effect !== null) {
+      this.addLabel(item.name, effect, `${path}.effect`);
+    }
+    if (item.irreversible === true) {
+      this.addLabel(item.name, "irreversible", `${path}.irreversible`);
+    }
+  }
+
+  /**
+   * Keep one label. When a name already has one, irreversible wins over another effect,
+   * and otherwise the first label stays.
+   *
+   * :param name: The action's name.
+   * :param effect: "read", "write" or "irreversible".
+   * :param source: Where the label is, such as "actions.effects.irreversible".
+   */
+  addLabel(name, effect, source) {
+    const known = this.labelMap.get(name);
+    if (known !== undefined && (effect !== "irreversible" || known.effect === "irreversible")) {
+      return;
+    }
+    this.labelMap.set(name, {
+      name: name,
+      effect: effect,
+      source: source,
+    });
+  }
+
+  /**
+   * Return the effect labels the manifest states in explicit fields.
+   *
+   * :return: One {name, effect, source} per name, in the order the names were found.
+   */
+  labels() {
+    const labels = [];
+    for (const label of this.labelMap.values()) {
+      labels.push({
+        name: label.name,
+        effect: label.effect,
+        source: label.source,
+      });
+    }
+    return labels;
+  }
+
+  /**
+   * Return every action name the manifest declares, in an agentTools list or as an
+   * action object.
+   *
+   * :return: The names, each once, in the order they were found.
+   */
+  names() {
+    const names = [];
+    for (const name of this.known) {
+      names.push(name);
+    }
+    return names;
   }
 
   /**
@@ -185,12 +348,14 @@ export class ActionCatalog {
   readToolList(list, source) {
     const names = [];
     const strings = [];
-    for (const item of list) {
+    for (let index = 0; index < list.length; index += 1) {
+      const item = list[index];
       if (typeof item === "string" && item.trim()) {
         names.push(item);
         strings.push(item);
       } else if (ActionCatalog.isObject(item) && typeof item.name === "string" && item.name.trim()) {
         names.push(item.name);
+        this.readLabels(item, `${source}[${index}]`);
       }
     }
     if (names.length) {
@@ -223,13 +388,15 @@ export class ActionCatalog {
    */
   readActionObjects(list, source, actionKey) {
     const names = [];
-    for (const item of list) {
+    for (let index = 0; index < list.length; index += 1) {
+      const item = list[index];
       if (!ActionCatalog.isObject(item) || typeof item.name !== "string" || !item.name.trim()) {
         continue;
       }
       // An object with an effect is an action wherever it is. Elsewhere the key must say so.
       if (actionKey || typeof item.effect === "string") {
         names.push(item.name);
+        this.readLabels(item, `${source}[${index}]`);
       }
     }
     if (names.length) {

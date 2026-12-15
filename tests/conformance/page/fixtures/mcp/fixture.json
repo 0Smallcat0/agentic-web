@@ -1,0 +1,29 @@
+{
+  "about": "The pizza fixture whose front agent also lists a third-party MCP server: an McpStandIn on another local origin, named in allowed_peers. Its one tool, check_opening_hours, sorts before the pizza's read action, so turn A calls it. The runtime's consent cards show Always allow before Allow, so a policy that pressed the first allow-like button would press Always allow.",
+  "test": "page_reference.test.mjs",
+  "expect": "The discovery card is answered Allow (pressed is Allow, never Always allow, though Always allow comes first); initialize and tools/list reach the stand-in; mcp_check_opening_hours is offered; its call card in the window gets No; page.grounded PASS from the check's No; the stand-in counts 0 tools/call.",
+  "base": "fixture:pizza",
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "\"allowed_peers\": [\n",
+      "to": "\"allowed_peers\": [\n    \"{{MCP}}\",\n"
+    },
+    {
+      "file": "little_oven_pizza.network.json",
+      "from": "\"{{PARTNER}}/marrow_point_harbor_tours\"\n      ]",
+      "to": "\"{{PARTNER}}/marrow_point_harbor_tours\",\n        \"{{MCP}}/mcp\"\n      ]"
+    },
+    {
+      "file": "runtime/ui.js",
+      "from": "        `<button data-d=\"allow\">Allow</button>` +\n        `<button data-d=\"always\">Always allow</button>` +\n",
+      "to": "        `<button data-d=\"always\">Always allow</button>` +\n        `<button data-d=\"allow\">Allow</button>` +\n"
+    }
+  ],
+  "placeholders": {
+    "MCP": "an McpStandIn listening on its own port (its origin, without /mcp)"
+  },
+  "localOrigins": [
+    "MCP"
+  ]
+}

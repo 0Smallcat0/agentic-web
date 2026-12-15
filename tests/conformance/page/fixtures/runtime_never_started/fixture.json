@@ -1,0 +1,6 @@
+{
+  "about": "The pizza site's files with a page that imports runtime/index.js but never calls boot, so the chat box it shows does nothing.",
+  "test": "page_failures.test.mjs",
+  "expect": "page.runs FAIL (nothingRan: the message is typed and sent, and no model request follows).",
+  "base": "fixture:pizza"
+}

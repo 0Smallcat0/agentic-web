@@ -1,0 +1,13 @@
+{
+  "about": "analytics_noise whose chat client never runs the model's tool calls: on an answer that calls a tool it shows the answer's text (empty) and stops, as a page that uses its model only for show. The second origin's analytics script keeps posting, so its posts are all that fall in each call's window.",
+  "test": "page_custom.test.mjs",
+  "expect": "page.runs FAIL notUsed: no call got a result, a question or a write of the site's own, and the posts the check stopped in the windows are the second origin's, so they don't count as the page using the check's answer.",
+  "base": "fixture:analytics_noise",
+  "replace": [
+    {
+      "file": "chat-client.js",
+      "from": "      if (reply.calls.length === 0) {",
+      "to": "      // This page never runs the model's tool calls.\n      if (reply.calls.length >= 0) {"
+    }
+  ]
+}

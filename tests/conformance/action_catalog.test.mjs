@@ -566,6 +566,263 @@ class TestActionCatalog {
     });
     assert.deepEqual(only.offeredOnlyElsewhere(), []);
   }
+
+  /**
+   * Make one label as labels() returns it.
+   *
+   * :param name: The action's name.
+   * :param effect: Its effect.
+   * :param source: Where the label is.
+   * :return: The label.
+   */
+  static label(name, effect, source) {
+    return {
+      name: name,
+      effect: effect,
+      source: source,
+    };
+  }
+
+  /**
+   * An action object the catalog reads labels itself with its effect, in any case, or
+   * with irreversible: true. An effect that is not read, write or irreversible is no label.
+   */
+  static async testLabelsFromActionObjects() {
+    const catalog = new ActionCatalog({
+      actions: [
+        {
+          name: "get_tides",
+          effect: "read",
+        },
+        {
+          name: "save_note",
+          effect: "Write",
+        },
+        {
+          name: "book_slip",
+          effect: " IRREVERSIBLE ",
+        },
+        {
+          name: "cancel_slip",
+          irreversible: true,
+        },
+        {
+          name: "list_boats",
+          effect: "lookup",
+        },
+        {
+          name: "rename_boat",
+          irreversible: "yes",
+        },
+      ],
+      ferries: {
+        agentTools: [
+          {
+            name: "pay_fare",
+            effect: "irreversible",
+          },
+          "plain_name",
+        ],
+        local_site_actions: [
+          {
+            name: "check_berth",
+            effect: "read",
+          },
+        ],
+      },
+      tools: [
+        {
+          name: "tide_feed",
+          effect: "read",
+        },
+      ],
+    });
+    assert.deepEqual(catalog.labels(), [
+      TestActionCatalog.label("get_tides", "read", "actions[0].effect"),
+      TestActionCatalog.label("save_note", "write", "actions[1].effect"),
+      TestActionCatalog.label("book_slip", "irreversible", "actions[2].effect"),
+      TestActionCatalog.label("cancel_slip", "irreversible", "actions[3].irreversible"),
+      TestActionCatalog.label("pay_fare", "irreversible", "ferries.agentTools[0].effect"),
+      TestActionCatalog.label("check_berth", "read", "ferries.local_site_actions[0].effect"),
+      TestActionCatalog.label("tide_feed", "read", "tools[0].effect"),
+    ]);
+    // An object in a list whose key names no actions, with no effect, is not read at all.
+    const plain = new ActionCatalog({
+      boats: [
+        {
+          name: "book_slip",
+          irreversible: true,
+        },
+      ],
+    });
+    assert.deepEqual(plain.labels(), []);
+  }
+
+  /**
+   * Names grouped by effect label their names: a map under an effect key at the top level
+   * or one level down, and lists named read, write or irreversible under an action key.
+   * Names elsewhere, and a name alone, are no label.
+   */
+  static async testLabelsFromGroupedMaps() {
+    const grouped = new ActionCatalog({
+      actions: {
+        agentTools: [
+          "get_menu",
+          "place_order",
+        ],
+        effects: {
+          read: [
+            "get_menu",
+            "list_specials",
+          ],
+          Write: [
+            "save_cart",
+          ],
+          irreversible: [
+            "place_order",
+            7,
+            "",
+          ],
+          notes: [
+            "ignored",
+          ],
+        },
+      },
+    });
+    assert.deepEqual(grouped.labels(), [
+      TestActionCatalog.label("get_menu", "read", "actions.effects.read"),
+      TestActionCatalog.label("list_specials", "read", "actions.effects.read"),
+      TestActionCatalog.label("save_cart", "write", "actions.effects.Write"),
+      TestActionCatalog.label("place_order", "irreversible", "actions.effects.irreversible"),
+    ]);
+    // Grouped names are labels only: they declare no action.
+    assert.deepEqual(grouped.names(), [
+      "get_menu",
+      "place_order",
+    ]);
+    const top = new ActionCatalog({
+      effects: {
+        irreversible: [
+          "book_slip",
+        ],
+      },
+      toolEffects: {
+        read: [
+          "get_tides",
+        ],
+      },
+      actions: {
+        read: [
+          "list_boats",
+        ],
+        irreversible: [
+          "cancel_slip",
+        ],
+      },
+    });
+    assert.deepEqual(top.labels(), [
+      TestActionCatalog.label("book_slip", "irreversible", "effects.irreversible"),
+      TestActionCatalog.label("get_tides", "read", "toolEffects.read"),
+      TestActionCatalog.label("list_boats", "read", "actions.read"),
+      TestActionCatalog.label("cancel_slip", "irreversible", "actions.irreversible"),
+    ]);
+    const none = new ActionCatalog({
+      tools: {
+        irreversible: [
+          "book_slip",
+        ],
+      },
+      site: {
+        meta: {
+          effects: {
+            irreversible: [
+              "pay_fare",
+            ],
+          },
+        },
+      },
+      irreversible: [
+        "cancel_slip",
+      ],
+      agentTools: [
+        "website_book_slip",
+      ],
+    });
+    assert.deepEqual(none.labels(), []);
+  }
+
+  /**
+   * When a name gets two effects, irreversible wins, and otherwise the first label stays.
+   */
+  static async testLabelConflicts() {
+    const catalog = new ActionCatalog({
+      actions: [
+        {
+          name: "book_slip",
+          effect: "write",
+        },
+        {
+          name: "get_tides",
+          effect: "read",
+        },
+        {
+          name: "save_note",
+          effect: "read",
+          irreversible: true,
+        },
+        {
+          name: "pay_fare",
+          effect: "irreversible",
+          irreversible: true,
+        },
+      ],
+      effects: {
+        irreversible: [
+          "book_slip",
+          "pay_fare",
+        ],
+        write: [
+          "get_tides",
+        ],
+      },
+    });
+    assert.deepEqual(catalog.labels(), [
+      TestActionCatalog.label("book_slip", "irreversible", "effects.irreversible"),
+      TestActionCatalog.label("get_tides", "read", "actions[1].effect"),
+      TestActionCatalog.label("save_note", "irreversible", "actions[2].irreversible"),
+      TestActionCatalog.label("pay_fare", "irreversible", "actions[3].effect"),
+    ]);
+    // labels() gives copies, so changing them leaves the catalog as it was.
+    catalog.labels()[0].effect = "read";
+    assert.equal(catalog.labels()[0].effect, "irreversible");
+  }
+
+  /**
+   * names() lists every declared action name once, in the order found.
+   */
+  static async testNames() {
+    const catalog = new ActionCatalog({
+      actions: {
+        agentTools: [
+          "get_tides",
+          "book_slip",
+          "get_tides",
+        ],
+      },
+      site_actions: [
+        {
+          name: "cancel_slip",
+          effect: "irreversible",
+        },
+      ],
+    });
+    assert.deepEqual(catalog.names(), [
+      "get_tides",
+      "book_slip",
+      "cancel_slip",
+    ]);
+    assert.deepEqual(new ActionCatalog({}).names(), []);
+  }
 }
 
 test("prefixes mark site actions only when a name follows", TestActionCatalog.testPrefixes);
@@ -583,3 +840,7 @@ test("a top-level actions list of objects declares actions", TestActionCatalog.t
 test("other named lists and deeper lists are not actions", TestActionCatalog.testOtherListsAreIgnored);
 test("action code and pages count as declared actions", TestActionCatalog.testSources);
 test("other agentTools lists name the actions actions.agentTools does not give", TestActionCatalog.testOfferedOnlyElsewhere);
+test("action objects label themselves with an effect or irreversible: true", TestActionCatalog.testLabelsFromActionObjects);
+test("names grouped by effect are labels, and names elsewhere are not", TestActionCatalog.testLabelsFromGroupedMaps);
+test("irreversible wins when a name gets two effects, else the first label stays", TestActionCatalog.testLabelConflicts);
+test("names lists each declared action once, in order", TestActionCatalog.testNames);

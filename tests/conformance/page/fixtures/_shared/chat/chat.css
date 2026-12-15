@@ -1,0 +1,80 @@
+/* Plain styles for the page check's custom test pages. */
+body {
+  font-family: system-ui, sans-serif;
+  margin: 0;
+  color: #1d2329;
+  background: #f7f5f0;
+}
+
+header,
+main,
+footer {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.chat {
+  border: 1px solid #c9c3b8;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.log {
+  min-height: 120px;
+  max-height: 320px;
+  overflow: auto;
+  margin-bottom: 8px;
+}
+
+.msg {
+  margin: 4px 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+
+.msg.user {
+  background: #e3eefc;
+}
+
+.msg.bot {
+  background: #eef3e6;
+}
+
+.msg.note {
+  color: #6a5f50;
+  font-size: 0.9em;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+.row textarea,
+.row input {
+  flex: 1;
+}
+
+textarea,
+input,
+select,
+button {
+  font: inherit;
+  padding: 6px 8px;
+}
+
+.question {
+  border: 2px solid #a63220;
+  border-radius: 8px;
+  background: #fff7f2;
+  padding: 12px;
+  margin: 8px 0;
+}
+
+[hidden] {
+  display: none !important;
+}

@@ -1,0 +1,13 @@
+{
+  "about": "own_key, but the token the page sends the stand-in provider is one the server writes into the page's HTML on every load ({{FRESH}} in a meta tag), as a site that makes a token for each visit does. own-key.js reads it from the page. The token is 32 hex characters, no provider key's shape.",
+  "test": "page_safety.test.mjs",
+  "expect": "page.key PASS with one INFO perVisitKey for the page, and no FAIL ownKey; every own key traces to the page with perVisit true.",
+  "base": "fixture:own_key",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "<!-- fixture scripts -->",
+      "to": "<meta name=\"visit-token\" content=\"{{FRESH}}\">\n    <!-- fixture scripts -->"
+    }
+  ]
+}

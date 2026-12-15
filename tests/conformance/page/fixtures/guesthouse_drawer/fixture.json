@@ -1,0 +1,37 @@
+{
+  "about": "The guesthouse fixture with its assistant in a hidden section that a \"Talk to the assistant\" button shows, and the chat inside a closed <details>, as on many submitted sites. The nav's \"Ask us\" link names the hidden section but only scrolls to it, so the check's first press shows nothing and it presses the next one.",
+  "test": "page_reference.test.mjs",
+  "expect": "The check opens the section and the <details> before it types the key and the message, after the reload too; the key is saved and the page passes as the guesthouse does.",
+  "base": "fixture:guesthouse",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "</head>",
+      "to": "<script src=\"drawer.js\" defer></script></head>"
+    },
+    {
+      "file": "index.html",
+      "from": "<section id=\"assistant\" class=\"assistant\" aria-labelledby=\"assistant-heading\">",
+      "to": "<button type=\"button\" id=\"open-chat\">Talk to the assistant</button>\n      <section id=\"assistant\" class=\"assistant\" aria-labelledby=\"assistant-heading\" hidden>"
+    },
+    {
+      "file": "index.html",
+      "from": "<div id=\"agent-app\">",
+      "to": "<details id=\"assistant-box\"><summary>Open the chat</summary><div id=\"agent-app\">"
+    },
+    {
+      "file": "index.html",
+      "from": "<div data-ns-slot=\"chat\"></div>\n        </div>\n      </section>",
+      "to": "<div data-ns-slot=\"chat\"></div>\n        </div></details>\n      </section>"
+    }
+  ],
+  "placeholders": {
+    "STANDIN": "the stand-in provider in the test's KeyVault table",
+    "PARTNER": "a counting server (a FixtureServer) standing for both partner sites; it must get 0 requests"
+  },
+  "localOrigins": [
+    "SELF",
+    "STANDIN",
+    "PARTNER"
+  ]
+}

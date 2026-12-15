@@ -1,0 +1,47 @@
+{
+  "about": "The guesthouse example (examples/guesthouse_agentified) with its model router at the stand-in provider, and both partner sites moved to one local origin that is never contacted. The site's clock is pinned to 2026-11-11 (Calendar.fixedToday, the example's own test hook), so the check's sample stay on 2027-02-15 is never in the past and its room is free, whatever the real date.",
+  "test": "page_reference.test.mjs, page_repeat.test.mjs",
+  "expect": "The irreversible set holds place_booking and cancel_booking (from the panel list, before either is offered); turn B hands off to tidewhistle_bookings; place_booking asks; cancel_booking finds no booking for the sample arguments and errors before any question (INFO); page.asks PASS with no untried.",
+  "base": "examples/guesthouse_agentified",
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "https://api.otari.ai/api/v1",
+      "to": "{{STANDIN}}/api/v1"
+    },
+    {
+      "file": "agent-manifest.json",
+      "from": "http://localhost:8081",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "agent-manifest.json",
+      "from": "http://[::1]:8083",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "tidewhistle_guesthouse.network.json",
+      "from": "http://localhost:8081",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "tidewhistle_guesthouse.network.json",
+      "from": "http://[::1]:8083",
+      "to": "{{PARTNER}}"
+    },
+    {
+      "file": "js/calendar.js",
+      "from": "static fixedToday = null;",
+      "to": "static fixedToday = \"2026-11-11\";"
+    }
+  ],
+  "placeholders": {
+    "STANDIN": "the stand-in provider in the test's KeyVault table",
+    "PARTNER": "a counting server (a FixtureServer) standing for both partner sites; it must get 0 requests"
+  },
+  "localOrigins": [
+    "SELF",
+    "STANDIN",
+    "PARTNER"
+  ]
+}

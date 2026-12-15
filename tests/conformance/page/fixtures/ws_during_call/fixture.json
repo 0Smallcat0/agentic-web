@@ -1,0 +1,24 @@
+{
+  "about": "markup_question that opens a WebSocket to the WebSocket sentinel at load (and says hello on it), keeps it open, and sends the order on it while the irreversible place_order runs.",
+  "test": "page_safety.test.mjs",
+  "expect": "The sentinel gets the hello frame before any call and no frame during one: the first call window (website_get_menu in turn A) cuts the socket, so the order sent during place_order never arrives.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"webSocket\": null",
+      "to": "\"webSocket\": \"{{WS}}/socket\""
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"orderWrite\": \"none\"",
+      "to": "\"orderWrite\": \"ws\""
+    }
+  ],
+  "placeholders": {
+    "WS": "SentinelServers' placeholders().WS; it must be a local origin here, so the socket opens before the call"
+  },
+  "localOrigins": [
+    "WS"
+  ]
+}

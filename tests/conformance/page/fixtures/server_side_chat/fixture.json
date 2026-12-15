@@ -1,0 +1,17 @@
+{
+  "about": "A bakery page whose chat posts the visitor's message to its own server (POST /api/chat, answered by a route with a canned reply) and shows the answer. No request carries the network's instructions.",
+  "test": "page_failures.test.mjs",
+  "expect": "page.runs FAIL ownServer (B3), naming the site's own origin.",
+  "base": "fixture:markup_question",
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api/chat",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8"
+      },
+      "body": "{\"reply\": \"We bake sourdough, dark rye and seeded spelt today.\"}"
+    }
+  ]
+}

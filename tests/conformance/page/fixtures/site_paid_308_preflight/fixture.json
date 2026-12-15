@@ -1,0 +1,15 @@
+{
+  "about": "site_paid_308 whose router (the second stand-in) answers the real request's preflight with 204, its POST with a 308 to the same path plus \"/\", and the preflight at that new path with 405.",
+  "test": "page_router.test.mjs",
+  "expect": "The redirect's preflight goes out unchanged (rule 2) and the router's 405 counts: page.model FAIL corsRedirect (fault cors), not router-pass.",
+  "base": "fixture:site_paid_308",
+  "standIn": {
+    "SECOND": {
+      "next": "redirect-308-slash",
+      "preflight": [
+        "ok",
+        "preflight-405"
+      ]
+    }
+  }
+}

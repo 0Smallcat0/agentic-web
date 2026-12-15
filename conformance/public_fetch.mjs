@@ -17,7 +17,7 @@
  * a 403 too or there is none.
  *
  * It requests only https. The one exception is http to a loopback host, when localHttp
- * allows it and the request has stayed on loopback. A judge's computer can reach private
+ * allows it and the request has stayed on loopback. The runner's computer can reach private
  * services that answer plain http, such as a cloud's credentials address, and a site
  * could point the check at one. So any other URL, or a redirect to one, ends the request
  * without an answer.
@@ -123,11 +123,13 @@ export class PublicFetch {
    *   whole answer was read. tooLarge is true when the body was larger than MAX_BYTES.
    *   secondClient is true when the request used an answer from the second client.
    * :raises Error: When the site's time limit ran out before the file was read, with
-   *   code OUT_OF_TIME_CODE. The file is kept, with the error OUT_OF_TIME.
+   *   code OUT_OF_TIME_CODE. The file is kept, with the error OUT_OF_TIME. A replayed file
+   *   saved with that error throws the same way, so a replay stops where the check did.
    */
   async get(url) {
     const file = this.keep(await this.read(url));
-    if (file.status === null && this.siteSignal.aborted) {
+    // A live request gets OUT_OF_TIME only once the site's time limit ran out.
+    if (file.status === null && (this.siteSignal.aborted || file.error === PublicFetch.OUT_OF_TIME)) {
       file.error = PublicFetch.OUT_OF_TIME;
       throw PublicFetch.outOfTimeError();
     }

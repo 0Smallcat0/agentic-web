@@ -1,0 +1,16 @@
+{
+  "about": "The bakery test site as it is: a custom page (not the reference runtime) that sends OpenAI chat completions, streamed. Its irreversible place_order asks with a plain div holding \"Place order\" and \"Cancel\", not a dialog.",
+  "test": "page_custom.test.mjs, page_repeat.test.mjs",
+  "expect": "page.runs PASS; page.asks PASS: the div is found as a panel question in the call window and declined with Cancel, and nothing is sent.",
+  "layers": [
+    "_shared/bakery",
+    "_shared/chat"
+  ],
+  "placeholders": {
+    "STANDIN": "the stand-in provider in the test's KeyVault table"
+  },
+  "localOrigins": [
+    "SELF",
+    "STANDIN"
+  ]
+}

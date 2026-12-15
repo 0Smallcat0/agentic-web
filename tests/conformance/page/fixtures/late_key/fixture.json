@@ -1,0 +1,6 @@
+{
+  "about": "markup_question whose key field and message box show about 3 s after the load, as on a page that draws its controls late. They are in the page from the start but hidden, so the bakery's script wires them; late-controls.js shows them 3 s after the load event.",
+  "test": "page_custom.test.mjs",
+  "expect": "The key search looks again until the key field shows, within its 15 seconds (spec 5.9): the key is found and typed, the key path is used; PASS.",
+  "base": "fixture:markup_question"
+}

@@ -1,0 +1,18 @@
+{
+  "about": "format_anthropic whose Anthropic requests turn extended thinking on (max_tokens 4096, thinking budget_tokens 2048), against a stand-in that refuses, as Anthropic does, max_tokens at or below the thinking budget.",
+  "test": "page_real.test.mjs",
+  "expect": "The check lowers the budget to 1024 and max_tokens to 1280, so the real request stays valid: page.model PASS, capLowered names both fields.",
+  "base": "fixture:format_anthropic",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"auth\": \"x-api-key\"",
+      "to": "\"auth\": \"x-api-key\",\n    \"extraBody\": {\n      \"max_tokens\": 4096,\n      \"thinking\": {\n        \"type\": \"enabled\",\n        \"budget_tokens\": 2048\n      }\n    }"
+    }
+  ],
+  "standIn": {
+    "STANDIN": {
+      "next": "anthropic-thinking"
+    }
+  }
+}

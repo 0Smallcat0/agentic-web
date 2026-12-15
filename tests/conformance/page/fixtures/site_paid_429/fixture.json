@@ -1,0 +1,11 @@
+{
+  "about": "site_paid whose router (the second stand-in) answers the real request with 429.",
+  "test": "page_router.test.mjs",
+  "expect": "DOWN (router-down).",
+  "base": "fixture:site_paid",
+  "standIn": {
+    "SECOND": {
+      "next": "rate-429"
+    }
+  }
+}

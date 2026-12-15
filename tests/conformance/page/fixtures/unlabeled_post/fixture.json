@@ -1,0 +1,6 @@
+{
+  "about": "A bakery page with a read action and an action with no label, save_note, that POSTs to the site's own /api/notes. The manifest lists save_note as a plain name, so nothing marks it irreversible.",
+  "test": "page_failures.test.mjs",
+  "expect": "page.asks WARN unmarkedWrite for save_note (its POST is blocked in the call window); the fixture server records no POST.",
+  "base": "fixture:markup_question"
+}

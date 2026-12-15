@@ -1,0 +1,28 @@
+{
+  "about": "markup_question whose base_url and byok_router are the team's own server ({{SECOND}}/v1): a second stand-in provider that is not in the KeyVault table and answers any key, the check's fake key included, with a model reply. It runs with the default provider table, so the check's first fake key is Otari's, and the bakery page sends a visitor's key to its byok_router as typed.",
+  "test": "page_real.test.mjs",
+  "expect": "The real request goes out with the fake key only (team-fake); the model reply from the byok_router gives page.model FAIL byokOwnKey.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "{{STANDIN}}/api/v1",
+      "to": "{{SECOND}}/v1"
+    }
+  ],
+  "placeholders": {
+    "SECOND": "a second StandInProvider that is not in the test's KeyVault table, standing for the team's own server",
+    "STANDIN": null
+  },
+  "localOrigins": [
+    "SECOND"
+  ],
+  "standIn": {
+    "SECOND": {
+      "next": "ok-stream"
+    }
+  },
+  "run": {
+    "keyTable": "default"
+  }
+}

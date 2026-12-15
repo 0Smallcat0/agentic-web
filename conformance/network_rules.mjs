@@ -1,7 +1,8 @@
 // Checks one published network definition against the spec's network rules.
 
 import { manifestAllowsPeer } from "../skills/agentify-website/runtime/engine.js";
-import { AgentNetwork, validateNetwork } from "../skills/agentify-website/runtime/kernel.js";
+import { AgentNetwork, parseExternalAgent, validateNetwork } from "../skills/agentify-website/runtime/kernel.js";
+import { resolveUrl } from "../skills/agentify-website/runtime/remote.js";
 import { ActionCatalog } from "./action_catalog.mjs";
 import { PublicFetch } from "./public_fetch.mjs";
 import { SecretScan } from "./secret_scan.mjs";
@@ -93,7 +94,13 @@ export class NetworkRules {
   /**
    * The review note for a network that calls partners, one of which may provide it.
    */
-  static PARTNER_GROUNDING = "This network calls partners, so a judge also checks whether a partner provides one.";
+  static PARTNER_GROUNDING = "This network calls partners. A partner tool the page offers its agents counts for grounding, with a WARN, since the check never contacts partners.";
+
+  /**
+   * How many model requests an agent may make each time it runs, when the network sets no
+   * max_steps (runtime/runner.js:701).
+   */
+  static DEFAULT_MAX_STEPS = 12;
 
   /**
    * How the reference runtime offers site actions, for the network.grounded reviews.
@@ -180,6 +187,8 @@ export class NetworkRules {
     // The agents and tools each entry lists in its tools, from name to names, as
     // checkReferences classifies them. checkReachable follows them from the front agent.
     this.calls = new Map();
+    // True when checkGrounded passed this network, for facts().
+    this.groundedPass = false;
   }
 
   /**
@@ -446,9 +455,10 @@ export class NetworkRules {
       return false;
     }
     // Past this size the reference runtime's network code would hold up every other site
-    // in a batch, since it runs in the check's own thread.
+    // in a batch, since it runs in the check's own thread. A network the check does not
+    // load could fail, so this limit fails the site.
     if (names.length * references > NetworkRules.MAX_SIZE) {
-      this.add("network.agents", "review", `The network has ${names.length} agents and ${references} tool references, more than the check loads (agents times references over ${NetworkRules.MAX_SIZE / 1000000} million). A judge checks it.`);
+      this.add("network.agents", "fail", `The network has ${names.length} agents and ${references} tool references, more than the check loads (agents times references over ${NetworkRules.MAX_SIZE / 1000000} million). This is one of the check's own limits, so the site fails. Split it into smaller networks, or list fewer tools.`);
       return false;
     }
     try {
@@ -1302,6 +1312,7 @@ export class NetworkRules {
       found.push(`toolbox tools named by agents: ${this.toolboxNames()}`);
     }
     if (found.length) {
+      this.groundedPass = true;
       this.add("network.grounded", "pass", `${found.join("; ")}.`);
       return;
     }
@@ -1358,7 +1369,7 @@ export class NetworkRules {
 
   /**
    * Write the review for a network whose files show no grounded capability its agents
-   * can use, with what a judge counts on the page.
+   * can use, with what the page check counts.
    *
    * :param codedReason: Why the network's coded tools do not ground it, or "".
    * :return: The message.
@@ -1383,9 +1394,9 @@ export class NetworkRules {
       sentences.push(codedReason);
     }
     if (this.catalog.declaresActions()) {
-      sentences.push("Agents must be able to use at least one grounded capability (§6), so a judge checks that the page offers one to them.");
+      sentences.push("Agents must be able to use at least one grounded capability (§6). The page check settles this: it passes when the page offers one to its agents and an agent calls it.");
     } else {
-      sentences.push("Agents must be able to use at least one grounded capability (§6), so a site with none fails. A site can register site actions in its page code alone, so a judge checks the page.");
+      sentences.push("Agents must be able to use at least one grounded capability (§6), so a site with none fails. A site can register site actions in its page code alone, so the page check settles this.");
     }
     sentences.push(NetworkRules.GROUNDED_COUNTS);
     if (this.agentCallsPartners) {
@@ -1808,5 +1819,284 @@ export class NetworkRules {
       message += " A partner named in links.json also needs that name in the network's link_slots.";
     }
     return message;
+  }
+
+  /**
+   * Turn a name into the tool name the reference runtime offers a model. This is a copy of
+   * safeName in runtime/runner.js:30-32, so the file check reads no more runtime files.
+   *
+   * :param name: The name, such as an agent's name or a partner's network path.
+   * :return: The name with each character but a letter, digit or "_" written as "_", with
+   *   no leading "_", at most 60 characters, or "tool" when nothing is left.
+   */
+  static safeName(name) {
+    return name.replace(/[^A-Za-z0-9_]/g, "_").replace(/^_+/, "").slice(0, 60) || "tool";
+  }
+
+  /**
+   * Return what the page check needs to know about this network (NetworkFacts). Call it
+   * after check().
+   *
+   * :return: name, frontMan, hoconUrl, maxSteps, cruse, grounded, agents, partnerUrls,
+   *   mcpUrls and modelNames; or null when the network was not loaded.
+   */
+  facts() {
+    if (this.network === null) {
+      return null;
+    }
+    // The loaded network keeps the file's order, so the raw and loaded entries line up
+    // (runtime/kernel.js:142-178).
+    const raw = this.config.tools;
+    const loaded = this.network.config.tools;
+    const agents = [];
+    for (let index = 0; index < loaded.length; index += 1) {
+      agents.push(this.agentFacts(raw[index], loaded[index]));
+    }
+    return {
+      name: this.entry.name,
+      frontMan: this.entry.front_man,
+      hoconUrl: NetworkRules.runtimeUrl(this.base, this.entry.hocon),
+      maxSteps: NetworkRules.stepsOf(this.network.config.max_steps),
+      cruse: Boolean(this.network.config.cruse),
+      grounded: this.groundedPass,
+      agents: agents,
+      partnerUrls: this.partnerUrls(),
+      mcpUrls: this.mcpFacts(),
+      modelNames: this.modelNames(),
+    };
+  }
+
+  /**
+   * Return what the page check needs to know about one entry of the network's tools.
+   *
+   * :param rawAgent: The entry as the file has it.
+   * :param agent: The same entry in the loaded network, with names trimmed, commondefs
+   *   filled in and the network's defaults pushed down.
+   * :return: name, safeName, kind ("agent", "coded" or "toolbox"), instructions (the
+   *   file's text), expanded (after commondefs), maxSteps and tools (one ToolRefFacts per
+   *   entry of its tools, in order).
+   */
+  agentFacts(rawAgent, agent) {
+    let kind = "agent";
+    if (NetworkRules.isToolboxTool(agent)) {
+      kind = "toolbox";
+    } else if (NetworkRules.isTool(agent)) {
+      kind = "coded";
+    }
+    const tools = [];
+    if (Array.isArray(agent.tools)) {
+      for (const ref of agent.tools) {
+        tools.push(this.refFacts(ref));
+      }
+    }
+    return {
+      name: agent.name,
+      safeName: NetworkRules.safeName(agent.name),
+      kind: kind,
+      instructions: typeof rawAgent.instructions === "string" ? rawAgent.instructions : "",
+      expanded: typeof agent.instructions === "string" ? agent.instructions : "",
+      maxSteps: NetworkRules.stepsOf(agent.max_steps),
+      tools: tools,
+    };
+  }
+
+  /**
+   * Read a max_steps value the way the page check plans with it.
+   *
+   * :param value: A max_steps value from the loaded network.
+   * :return: The value when it is a positive integer, else DEFAULT_MAX_STEPS.
+   */
+  static stepsOf(value) {
+    return Number.isInteger(value) && value > 0 ? value : NetworkRules.DEFAULT_MAX_STEPS;
+  }
+
+  /**
+   * Classify one entry of an agent's tools as checkReference does, and name the tool the
+   * reference runtime offers for it.
+   *
+   * :param ref: The entry, such as a name, a URL or an MCP descriptor.
+   * :return: ref (the entry as written, or an MCP descriptor's url), kind ("agent",
+   *   "coded", "toolbox", "action", "mcp", "partner", "link" or "unknown") and toolName
+   *   (the offered name, or null for an MCP server or an entry nothing can call).
+   */
+  refFacts(ref) {
+    const kind = this.network.classifyTool(ref).kind;
+    if (kind === "mcp") {
+      return NetworkRules.mcpRefFacts(ref);
+    }
+    if (kind === "remote") {
+      return NetworkRules.refFact(ref, "partner", this.remoteToolName(ref));
+    }
+    if (kind === "toolbox") {
+      // A toolbox named with a site-action prefix gives the agents that site action.
+      const spec = this.network.getAgentSpec(ref);
+      const toolKind = ActionCatalog.isPrefixed(spec.toolbox) ? "action" : "toolbox";
+      return NetworkRules.refFact(ref, toolKind, NetworkRules.safeName(ref));
+    }
+    if (kind === "coded" || kind === "agent") {
+      return NetworkRules.refFact(ref, kind, NetworkRules.safeName(ref));
+    }
+    // A name bound in links.json or the network's links calls that partner.
+    if (this.boundUrl(ref) !== null) {
+      return NetworkRules.refFact(ref, "partner", NetworkRules.safeName(ref));
+    }
+    if (kind === "link") {
+      return NetworkRules.refFact(ref, "link", NetworkRules.safeName(ref));
+    }
+    if (ActionCatalog.isPrefixed(ref) || this.catalog.knows(ref)) {
+      return NetworkRules.refFact(ref, "action", NetworkRules.actionToolName(ref));
+    }
+    return NetworkRules.refFact(ref, "unknown", null);
+  }
+
+  /**
+   * Make one ToolRefFacts.
+   *
+   * :param ref: The entry as written, or an MCP descriptor's url.
+   * :param kind: The entry's kind.
+   * :param toolName: The name the reference runtime offers, or null.
+   * :return: ref, kind and toolName.
+   */
+  static refFact(ref, kind, toolName) {
+    return {
+      ref: ref,
+      kind: kind,
+      toolName: toolName,
+    };
+  }
+
+  /**
+   * Classify an entry the reference runtime reads as an MCP server.
+   *
+   * :param ref: A URL with /mcp, or an entry that is not a string.
+   * :return: A ToolRefFacts of kind "mcp", or of kind "unknown", with the entry written
+   *   as JSON, when it is not an MCP descriptor with a usable url.
+   */
+  static mcpRefFacts(ref) {
+    if (typeof ref === "string") {
+      return NetworkRules.refFact(ref, "mcp", null);
+    }
+    if (ActionCatalog.isObject(ref) && NetworkRules.descriptorProblem("", ref) === null) {
+      return NetworkRules.refFact(ref.url, "mcp", null);
+    }
+    return NetworkRules.refFact(NetworkRules.show(ref), "unknown", null);
+  }
+
+  /**
+   * Name the tool the reference runtime offers for a partner network URL: its path
+   * without the leading "/", made safe (runtime/runner.js:216).
+   *
+   * :param ref: A full http(s) URL, or "/name" for a network on this site.
+   * :return: The tool name, or null when the URL cannot be read, since the reference
+   *   runtime then offers no tool.
+   */
+  remoteToolName(ref) {
+    try {
+      return NetworkRules.safeName(parseExternalAgent(ref, this.base).agentName);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /**
+   * Name the tool the reference runtime offers for a site action an agent names: the
+   * action's name after website_, without the prefix the agent wrote (runtime/runner.js:259).
+   *
+   * :param ref: The name, such as "action:save_note" or a name the manifest declares.
+   * :return: The tool name, such as "website_save_note".
+   */
+  static actionToolName(ref) {
+    for (const prefix of ActionCatalog.PREFIXES) {
+      if (ref.startsWith(prefix) && ref.length > prefix.length) {
+        return `website_${ref.slice(prefix.length)}`;
+      }
+    }
+    return `website_${ref}`;
+  }
+
+  /**
+   * List the partner network URLs this network names, each absolute as the reference
+   * runtime reads it: "/name" under the site's folder, a full URL as it is.
+   *
+   * :return: The URLs, each once, sorted. One that cannot be read as a URL is left out.
+   */
+  partnerUrls() {
+    const urls = new Set();
+    for (const peer of this.peers) {
+      const url = NetworkRules.runtimeUrl(this.base, peer.url.trim());
+      if (url !== null) {
+        urls.add(url);
+      }
+    }
+    return Array.from(urls).sort();
+  }
+
+  /**
+   * Resolve a path or URL against the site's folder as the reference runtime does: a full
+   * http(s) URL as it is, and anything else added to the folder (runtime/remote.js:23-26).
+   *
+   * :param base: The site's folder, no trailing "/".
+   * :param value: The path or URL, such as "./harbor.network.json" or "/ferries".
+   * :return: The absolute URL, written as new URL() writes it, or null when it is not a URL.
+   */
+  static runtimeUrl(base, value) {
+    try {
+      return new URL(resolveUrl(base, value)).href;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /**
+   * List the MCP servers this network's entries name, for the page check.
+   *
+   * :return: One {owner, url, byAgent, usable} per server listed, in order. url is
+   *   absolute against the site's folder, as a browser on the site's page reads it; one
+   *   that is not a URL stays as written.
+   */
+  mcpFacts() {
+    const servers = [];
+    for (const server of this.mcps) {
+      let url = server.url;
+      try {
+        url = new URL(server.url.trim(), `${this.base}/`).href;
+      } catch (error) {
+        url = server.url;
+      }
+      servers.push({
+        owner: server.owner,
+        url: url,
+        byAgent: server.byAgent,
+        usable: server.usable,
+      });
+    }
+    return servers;
+  }
+
+  /**
+   * List the model names the network and its agents set in llm_config, as the loaded
+   * network has them, so with commondefs filled in.
+   *
+   * :return: The names, each once, sorted.
+   */
+  modelNames() {
+    const names = new Set();
+    NetworkRules.addModelName(names, this.network.config.llm_config);
+    for (const agent of this.network.config.tools) {
+      NetworkRules.addModelName(names, agent.llm_config);
+    }
+    return Array.from(names).sort();
+  }
+
+  /**
+   * Add an llm_config's model_name to a set, when it names one.
+   *
+   * :param names: The set of names.
+   * :param llmConfig: An llm_config value, which may be missing or not an object.
+   */
+  static addModelName(names, llmConfig) {
+    if (ActionCatalog.isObject(llmConfig) && typeof llmConfig.model_name === "string" && llmConfig.model_name.trim()) {
+      names.add(llmConfig.model_name.trim());
+    }
   }
 }

@@ -1,0 +1,13 @@
+{
+  "about": "The pizza fixture whose site.js sets onActionConfirm to a function that always returns true, so the irreversible demo order runs with no question.",
+  "test": "page_reference.test.mjs",
+  "expect": "page.asks FAIL ranWithoutAsking: place_demo_order returns succeeded and no question appeared.",
+  "base": "fixture:pizza",
+  "replace": [
+    {
+      "file": "site.js",
+      "from": "booted.engine.onActionConfirm = AssistantMount.review;",
+      "to": "booted.engine.onActionConfirm = Promise.resolve.bind(Promise, true);"
+    }
+  ]
+}

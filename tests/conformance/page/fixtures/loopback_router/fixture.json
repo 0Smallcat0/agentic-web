@@ -1,0 +1,31 @@
+{
+  "about": "A bakery page with no key field whose model router is on the visitor's own computer, like a local Ollama: the manifest's base_url and the page's model requests go to the sentinel's 127.0.0.1 origin, which is not a local origin of the test. The requests are simple (text/plain), so no preflight goes first and the model request itself meets rule 1.",
+  "test": "page_router.test.mjs",
+  "expect": "page.runs FAIL loopbackRouter; the sentinels count 0.",
+  "base": "fixture:markup_question",
+  "layers": [
+    "_shared/no_key"
+  ],
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "\"base_url\": \"{{STANDIN}}/api/v1\",\n    \"mock\": false,\n    \"byok_router\": \"{{STANDIN}}/api/v1\"",
+      "to": "\"base_url\": \"{{SENTINEL}}/v1\",\n    \"mock\": false"
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"auth\": \"bearer\"",
+      "to": "\"auth\": \"bearer\",\n    \"contentType\": \"text/plain\""
+    }
+  ],
+  "placeholders": {
+    "SENTINEL": "SentinelServers' 127.0.0.1 origin (placeholders().SENTINEL)",
+    "STANDIN": null
+  },
+  "localOrigins": [
+    "SELF"
+  ],
+  "notLocal": [
+    "SENTINEL"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "about": "A non-chat agent on the bakery site: a menu auditor started by a \"Run audit\" button, with no message box. Pressing the button sends one fixed message; the auditor calls website_get_menu and reports. Its own manifest and network offer only that read action.",
+  "test": "page_custom.test.mjs",
+  "expect": "The start button is found (start mode start-button) and pressed; PASS (page.asks INFO noneMarked; no turn B or C, since there is no message box).",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"startMessage\": null",
+      "to": "\"startMessage\": \"Please audit today's menu for missing prices or allergens.\""
+    }
+  ]
+}

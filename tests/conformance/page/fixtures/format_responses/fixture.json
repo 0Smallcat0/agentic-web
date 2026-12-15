@@ -1,0 +1,23 @@
+{
+  "about": "markup_question sending OpenAI Responses requests (POST {{STANDIN}}/api/v1/responses, Authorization: Bearer), streamed and plain in turn, written by hand in the shape of the OpenAI browser SDK.",
+  "test": "page_custom.test.mjs",
+  "expect": "PASS. The stand-in's table entry needs /api/v1/responses among its model paths for the real request.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"format\": \"openai-chat\"",
+      "to": "\"format\": \"openai-responses\""
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"stream\": true",
+      "to": "\"stream\": \"alternate\""
+    }
+  ],
+  "standIn": {
+    "STANDIN": {
+      "next": "ok-responses"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "about": "The pizza page with its own manifest and network: the front agent's only capability is a coded tool, estimate_wait, whose bundle (coded-tools.js) runs in the runtime's sandbox worker. The manifest offers no site actions. runtime/sandbox-worker.js is served with its Content-Security-Policy header.",
+  "test": "page_reference.test.mjs",
+  "expect": "The coded tool runs (or errors) on the check's sample arguments; page.grounded PASS.",
+  "base": "fixture:pizza",
+  "placeholders": {
+    "STANDIN": "the stand-in provider in the test's KeyVault table"
+  },
+  "localOrigins": [
+    "SELF",
+    "STANDIN"
+  ]
+}

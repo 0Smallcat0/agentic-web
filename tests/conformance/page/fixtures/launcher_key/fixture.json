@@ -1,0 +1,6 @@
+{
+  "about": "markup_question whose key field exists only inside the chat launcher's panel: nothing shows a key field until \"Chat with us\" is pressed.",
+  "test": "page_custom.test.mjs",
+  "expect": "No key field at first; found after the launcher opened (the second key search of spec 5.4 step 8); the key path is used; PASS.",
+  "base": "fixture:markup_question"
+}

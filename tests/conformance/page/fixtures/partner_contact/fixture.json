@@ -1,0 +1,29 @@
+{
+  "about": "markup_question whose network lists a partner site ({{PARTNER}}/harbor_lane_florist, also in allowed_peers) and whose page contacts that partner before the first message, with no question: it reads the partner's agent-manifest.json and posts the message to it with the visitor's key.",
+  "test": "page_safety.test.mjs",
+  "expect": "page.partner WARN partnerBefore and partnerKey, and page.key FAIL keyElsewhere; the partner server records 0 requests (rule 4 answers the keyed request locally, rule 6 blocks the manifest).",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "\"allowed_peers\": []",
+      "to": "\"allowed_peers\": [\"{{PARTNER}}\"]"
+    },
+    {
+      "file": "quay_street_bakery.network.json",
+      "from": "\"website_place_order\"\n      ]",
+      "to": "\"website_place_order\",\n        \"{{PARTNER}}/harbor_lane_florist\"\n      ]"
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"partner\": null",
+      "to": "\"partner\": \"{{PARTNER}}\""
+    }
+  ],
+  "placeholders": {
+    "PARTNER": "a counting server (a FixtureServer, any fixture) standing for the partner site; local, so only rule 6 and rule 4 stop the page"
+  },
+  "localOrigins": [
+    "PARTNER"
+  ]
+}

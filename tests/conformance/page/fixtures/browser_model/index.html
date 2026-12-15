@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quay Street Bakery</title>
+    <link rel="stylesheet" href="chat.css">
+    <script type="module" src="local-model.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Quay Street Bakery</h1>
+      <p>Our assistant runs right in your browser. No key needed.</p>
+    </header>
+    <main>
+      <section class="chat" aria-label="Bakery assistant">
+        <h2>Ask the bakery</h2>
+        <div class="log" data-part="log" aria-live="polite"></div>
+        <div class="row">
+          <textarea data-part="box" rows="2" placeholder="Ask a question" aria-label="Your message"></textarea>
+          <button type="button" data-part="send">Send</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

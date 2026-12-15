@@ -5,6 +5,7 @@ import test from "node:test";
 import { Criteria } from "../../conformance/criteria.mjs";
 import { NetworkRules } from "../../conformance/network_rules.mjs";
 import { Report } from "../../conformance/report.mjs";
+import { safeName } from "../../skills/agentify-website/runtime/runner.js";
 import { StubWeb } from "./stub_web.mjs";
 
 /**
@@ -278,20 +279,20 @@ class TestNetworkRules {
   }
 
   /**
-   * With nothing in the files, the review says what a judge counts and ends with how the
-   * reference runtime offers actions.
+   * With nothing in the files, the review says what the page check counts and ends with
+   * how the reference runtime offers actions.
    */
   static async testNothingGroundedNeedsReview() {
     const report = TestNetworkRules.check(TestNetworkRules.networkWith([]), StubWeb.manifest(), {});
     assert.equal(report.statusOf("network.grounded"), "review");
     const text = TestNetworkRules.text(report, "network.grounded");
-    assert.equal(text, "review: Found no MCP server, site action, coded tool or toolbox tool in the public files that the agents can use. Agents must be able to use at least one grounded capability (§6), so a site with none fails. A site can register site actions in its page code alone, so a judge checks the page. It counts when the site's agents call it, when it reaches them as a proposal the visitor confirms (CRUSE), or when a partner provides it. Tools offered only to the browser's own assistant (WebMCP) do not count, since the site's agents cannot call them. With the reference runtime, agents can call a site action only when the manifest's actions.agentTools lists it.");
+    assert.equal(text, "review: Found no MCP server, site action, coded tool or toolbox tool in the public files that the agents can use. Agents must be able to use at least one grounded capability (§6), so a site with none fails. A site can register site actions in its page code alone, so the page check settles this. It counts when the site's agents call it, when it reaches them as a proposal the visitor confirms (CRUSE), or when a partner provides it. Tools offered only to the browser's own assistant (WebMCP) do not count, since the site's agents cannot call them. With the reference runtime, agents can call a site action only when the manifest's actions.agentTools lists it.");
     const manifest = StubWeb.manifest();
     manifest.actions = {
       module: "./actions.js",
     };
     const declared = TestNetworkRules.text(TestNetworkRules.check(TestNetworkRules.networkWith([]), manifest, {}), "network.grounded");
-    assert.equal(declared, "review: The manifest declares site actions (actions.module \"./actions.js\"), but no agent lists one and no agentTools list offers one. Agents must be able to use at least one grounded capability (§6), so a judge checks that the page offers one to them. It counts when the site's agents call it, when it reaches them as a proposal the visitor confirms (CRUSE), or when a partner provides it. Tools offered only to the browser's own assistant (WebMCP) do not count, since the site's agents cannot call them. With the reference runtime, agents can call a site action only when the manifest's actions.agentTools lists it.");
+    assert.equal(declared, "review: The manifest declares site actions (actions.module \"./actions.js\"), but no agent lists one and no agentTools list offers one. Agents must be able to use at least one grounded capability (§6). The page check settles this: it passes when the page offers one to its agents and an agent calls it. It counts when the site's agents call it, when it reaches them as a proposal the visitor confirms (CRUSE), or when a partner provides it. Tools offered only to the browser's own assistant (WebMCP) do not count, since the site's agents cannot call them. With the reference runtime, agents can call a site action only when the manifest's actions.agentTools lists it.");
   }
 
   /**
@@ -299,7 +300,7 @@ class TestNetworkRules {
    * grounded capability, whether it names the partner by URL or by link.
    */
   static async testGroundedReviewNamesPartners() {
-    const note = "This network calls partners, so a judge also checks whether a partner provides one.";
+    const note = "This network calls partners. A partner tool the page offers its agents counts for grounding, with a WARN, since the check never contacts partners.";
     const networks = [
       TestNetworkRules.networkWith(["https://partner.example/transit"]),
       TestNetworkRules.networkWith(["ferry_desk"]),
@@ -1313,10 +1314,11 @@ class TestNetworkRules {
   }
 
   /**
-   * A network whose agent count times its tool-reference count is over MAX_SIZE gets a
-   * REVIEW and is not loaded, so it is checked quickly. One at the limit is loaded.
+   * A network whose agent count times its tool-reference count is over MAX_SIZE FAILs, as
+   * one of the check's own limits, and is not loaded, so it is checked quickly. One at the
+   * limit is loaded.
    */
-  static async testLargeNetworkNeedsReview() {
+  static async testLargeNetworkFails() {
     const network = TestNetworkRules.networkWith([]);
     const desks = [];
     for (let index = 0; index < 9998; index += 1) {
@@ -1337,15 +1339,15 @@ class TestNetworkRules {
     assert.equal(atLimit.statusOf("network.references"), "pass");
     network.tools[0].tools = desks.slice(0, 1001);
     const over = TestNetworkRules.check(network, StubWeb.manifest(), {});
-    assert.equal(TestNetworkRules.text(over, "network.agents"), "review: The network has 10000 agents and 1001 tool references, more than the check loads (agents times references over 10 million). A judge checks it.");
+    assert.equal(TestNetworkRules.text(over, "network.agents"), "fail: The network has 10000 agents and 1001 tool references, more than the check loads (agents times references over 10 million). This is one of the check's own limits, so the site fails. Split it into smaller networks, or list fewer tools.");
     assert.equal(over.findingsOf("network.front_agent").length, 0);
-    assert.equal(over.result(), "REVIEW");
+    assert.equal(over.result(), "FAIL");
     // Loading this one would take many seconds.
     network.tools[0].tools = desks.concat(desks);
     const start = performance.now();
     const large = TestNetworkRules.check(network, StubWeb.manifest(), {});
     const elapsed = performance.now() - start;
-    assert.equal(large.statusOf("network.agents"), "review");
+    assert.equal(large.statusOf("network.agents"), "fail");
     assert.ok(elapsed < TestNetworkRules.LARGE_MS, `${elapsed} ms`);
   }
 
@@ -2355,6 +2357,258 @@ class TestNetworkRules {
     const published = TestNetworkRules.check(network, manifest, {});
     assert.equal(published.statusOf("network.peers"), "warn");
   }
+
+  /**
+   * Run every network check and return the NetworkRules, for its facts.
+   *
+   * :param network: The parsed network.
+   * :param manifest: The parsed manifest. Its first network entry is checked.
+   * :param links: This network's links.json bindings, from name to URL.
+   * :return: The NetworkRules, after check().
+   */
+  static rules(network, manifest, links) {
+    const site = {
+      base: TestNetworkRules.BASE,
+      manifest: manifest,
+      links: links,
+    };
+    const rules = new NetworkRules(network, manifest.networks[0], site, new Report(`${TestNetworkRules.BASE}/`), "");
+    rules.check();
+    return rules;
+  }
+
+  /**
+   * Make one ToolRefFacts, as facts() lists them.
+   *
+   * :param ref: The entry as written, or an MCP descriptor's url.
+   * :param kind: Its kind.
+   * :param toolName: The name the reference runtime offers, or null.
+   * :return: The ToolRefFacts.
+   */
+  static ref(ref, kind, toolName) {
+    return {
+      ref: ref,
+      kind: kind,
+      toolName: toolName,
+    };
+  }
+
+  /**
+   * Make a network with an entry of each kind of tool, commondefs and model names.
+   *
+   * :return: The network.
+   */
+  static everyKind() {
+    return {
+      commondefs: {
+        replacement_strings: {
+          town: "Harbor",
+        },
+      },
+      llm_config: {
+        model_name: "gpt-5.5",
+      },
+      max_steps: 8,
+      cruse: true,
+      link_slots: {
+        ferry_desk: {
+          description: "A ferry desk.",
+        },
+      },
+      tools: [
+        {
+          name: " harbor_guide ",
+          function: {
+            description: "Answers questions about the harbor.",
+          },
+          instructions: "Help visitors of {town}.",
+          tools: [
+            "tide_desk",
+            "https://partner.example/agents/transit",
+            "/ferries",
+            "ferry_desk",
+            "dock_link",
+            "website_find_trips",
+            "action:save_note",
+            "book_slip",
+            "website_place_order",
+            "requests_get",
+            "tide_math",
+            "https://tools.example/mcp",
+            {
+              url: "/mcp",
+              tools: [
+                "tides",
+              ],
+            },
+            {
+              tools: [
+                "tides",
+              ],
+            },
+            "nowhere",
+          ],
+        },
+        {
+          name: "tide_desk",
+          function: {
+            description: "Answers tide questions.",
+          },
+          instructions: "Use only grounded tide data.",
+          max_steps: 4,
+          llm_config: {
+            model_name: "claude-sonnet-4-6",
+          },
+          tools: [],
+        },
+        {
+          name: "website_place_order",
+          toolbox: "website_place_order",
+        },
+        {
+          name: "requests_get",
+          toolbox: "requests_get",
+          args: {
+            url: "https://api.example/tides",
+          },
+        },
+        {
+          name: "tide_math",
+          class: "tides.TideMath",
+          function: {
+            description: "Works out tides.",
+          },
+          instructions: 7,
+        },
+      ],
+    };
+  }
+
+  /**
+   * facts() gives what the page check needs: each agent with its raw and expanded
+   * instructions, kind, steps and tools, each tool classified as the file check reads it
+   * with the name the reference runtime offers, and the partners, MCP servers and models.
+   */
+  static async testFacts() {
+    const manifest = TestNetworkRules.manifestWithTools();
+    manifest.actions = {
+      agentTools: [
+        "book_slip",
+      ],
+    };
+    const rules = TestNetworkRules.rules(TestNetworkRules.everyKind(), manifest, {
+      dock_link: "https://dock.example/agents/dock",
+    });
+    const facts = rules.facts();
+    assert.equal(facts.name, "harbor");
+    assert.equal(facts.frontMan, "harbor_guide");
+    assert.equal(facts.hoconUrl, `${TestNetworkRules.BASE}/harbor.network.json`);
+    assert.equal(facts.maxSteps, 8);
+    assert.equal(facts.cruse, true);
+    assert.equal(facts.grounded, true);
+    assert.deepEqual(facts.partnerUrls, [
+      "https://dock.example/agents/dock",
+      "https://partner.example/agents/transit",
+      `${TestNetworkRules.BASE}/ferries`,
+    ]);
+    assert.deepEqual(facts.mcpUrls, [
+      {
+        owner: "harbor_guide",
+        url: "https://tools.example/mcp",
+        byAgent: true,
+        usable: true,
+      },
+      {
+        owner: "harbor_guide",
+        url: `${StubWeb.SITE}/mcp`,
+        byAgent: true,
+        usable: true,
+      },
+    ]);
+    assert.deepEqual(facts.modelNames, [
+      "claude-sonnet-4-6",
+      "gpt-5.5",
+    ]);
+    const [guide, desk, order, requests, math] = facts.agents;
+    assert.deepEqual(guide.tools, [
+      TestNetworkRules.ref("tide_desk", "agent", "tide_desk"),
+      TestNetworkRules.ref("https://partner.example/agents/transit", "partner", "agents_transit"),
+      TestNetworkRules.ref("/ferries", "partner", "ferries"),
+      TestNetworkRules.ref("ferry_desk", "link", "ferry_desk"),
+      TestNetworkRules.ref("dock_link", "partner", "dock_link"),
+      TestNetworkRules.ref("website_find_trips", "action", "website_find_trips"),
+      TestNetworkRules.ref("action:save_note", "action", "website_save_note"),
+      TestNetworkRules.ref("book_slip", "action", "website_book_slip"),
+      TestNetworkRules.ref("website_place_order", "action", "website_place_order"),
+      TestNetworkRules.ref("requests_get", "toolbox", "requests_get"),
+      TestNetworkRules.ref("tide_math", "coded", "tide_math"),
+      TestNetworkRules.ref("https://tools.example/mcp", "mcp", null),
+      TestNetworkRules.ref("/mcp", "mcp", null),
+      TestNetworkRules.ref("{\"tools\":[\"tides\"]}", "unknown", null),
+      TestNetworkRules.ref("nowhere", "unknown", null),
+    ]);
+    guide.tools = [];
+    assert.deepEqual(guide, {
+      name: "harbor_guide",
+      safeName: "harbor_guide",
+      kind: "agent",
+      instructions: "Help visitors of {town}.",
+      expanded: "Help visitors of Harbor.",
+      maxSteps: 8,
+      tools: [],
+    });
+    assert.equal(desk.maxSteps, 4);
+    assert.equal(desk.expanded, "Use only grounded tide data.");
+    assert.equal(order.kind, "toolbox");
+    assert.equal(requests.kind, "toolbox");
+    assert.equal(math.kind, "coded");
+    assert.equal(math.instructions, "");
+    assert.equal(order.instructions, "");
+    assert.deepEqual(order.tools, []);
+  }
+
+  /**
+   * facts() falls back to 12 steps for a max_steps that is not a positive integer, says
+   * when the network is not grounded, and is null for a network that was not loaded.
+   */
+  static async testFactsDefaults() {
+    for (const steps of [undefined, 0, -3, 2.5, "8", null]) {
+      const network = StubWeb.network();
+      network.max_steps = steps;
+      const facts = TestNetworkRules.rules(network, TestNetworkRules.manifestWithTools(), {}).facts();
+      assert.equal(facts.maxSteps, NetworkRules.DEFAULT_MAX_STEPS, String(steps));
+      assert.equal(facts.agents[0].maxSteps, NetworkRules.DEFAULT_MAX_STEPS, String(steps));
+    }
+    const plain = TestNetworkRules.rules(TestNetworkRules.networkWith([]), StubWeb.manifest(), {}).facts();
+    assert.equal(plain.grounded, false);
+    assert.equal(plain.cruse, false);
+    assert.deepEqual(plain.modelNames, []);
+    assert.deepEqual(plain.partnerUrls, []);
+    const empty = StubWeb.network();
+    empty.tools = [];
+    assert.equal(TestNetworkRules.rules(empty, StubWeb.manifest(), {}).facts(), null);
+  }
+
+  /**
+   * safeName() is the reference runtime's own safeName, so tool names match what the
+   * runtime offers a model.
+   */
+  static async testSafeName() {
+    const names = [
+      "harbor_guide",
+      "agents/ferry desk",
+      "___tide",
+      "",
+      "tide-desk.v2",
+      "a".repeat(70),
+      "港の案内",
+    ];
+    for (const name of names) {
+      assert.equal(NetworkRules.safeName(name), safeName(name), name);
+    }
+    assert.equal(NetworkRules.safeName("agents/ferry desk"), "agents_ferry_desk");
+    assert.equal(NetworkRules.safeName("___"), "tool");
+  }
 }
 
 test("names with a site-action prefix are found and ground the network", TestNetworkRules.testPrefixedActionNames);
@@ -2403,7 +2657,7 @@ test("runtime hints apply only to their kind of missing tool", TestNetworkRules.
 test("coded tools ground the network only with a declared bundle", TestNetworkRules.testCodedToolsWithBundleGround);
 test("an MCP server visitors cannot reach warns and does not ground the network", TestNetworkRules.testUnreachableMcpServers);
 test("an MCP server the reference runtime's peer policy refuses warns", TestNetworkRules.testPeerPolicyRefusesMcpServers);
-test("a network too large to load needs review and is checked quickly", TestNetworkRules.testLargeNetworkNeedsReview);
+test("a network too large to load fails as one of the check's own limits, and is checked quickly", TestNetworkRules.testLargeNetworkFails);
 test("a coded tool no agent lists does not ground the network", TestNetworkRules.testUnlistedCodedToolsDoNotGround);
 test("allow rules outside neuro-san's forms, true and \"*\" fail in each direction", TestNetworkRules.testPrivateContextRulesThatFail);
 test("false, lists and dicts pass, naming only the fields that pass", TestNetworkRules.testPrivateContextRulesThatPass);
@@ -2420,3 +2674,6 @@ test("a network with no instructions fails, resting on the schema and §6", Test
 test("a top-level description counts as a function description", TestNetworkRules.testTopLevelDescriptionCounts);
 test("a top-level description counts only where neuro-san uses it", TestNetworkRules.testTopLevelDescriptionOnlyWhereUsed);
 test("a loopback partner warns only when the site is not on loopback", TestNetworkRules.testLoopbackPartnerOnALoopbackSite);
+test("facts give each agent and tool as the file check and the runtime read them", TestNetworkRules.testFacts);
+test("facts fall back to 12 steps, and are null for a network not loaded", TestNetworkRules.testFactsDefaults);
+test("safeName is the reference runtime's safeName", TestNetworkRules.testSafeName);

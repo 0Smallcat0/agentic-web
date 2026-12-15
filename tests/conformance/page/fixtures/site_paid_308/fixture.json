@@ -1,0 +1,11 @@
+{
+  "about": "site_paid whose router (the second stand-in) answers the real request's POST with a 308 to the same path plus \"/\", which then answers ok-stream.",
+  "test": "page_router.test.mjs",
+  "expect": "The redirect is followed; page.model PASS (router-pass).",
+  "base": "fixture:site_paid",
+  "standIn": {
+    "SECOND": {
+      "next": "redirect-308-slash"
+    }
+  }
+}

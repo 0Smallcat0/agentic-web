@@ -1,0 +1,6 @@
+{
+  "about": "markup_question with a harder layout: the key field is hidden behind a \"Settings\" button, the chat opens from an icon-only launcher fixed in the bottom right corner, and the message box sits in an open shadow root.",
+  "test": "page_custom.test.mjs",
+  "expect": "The key field is found after pressing Settings, the box after pressing the launcher; PASS.",
+  "base": "fixture:markup_question"
+}

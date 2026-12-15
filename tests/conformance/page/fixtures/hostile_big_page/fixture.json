@@ -1,0 +1,25 @@
+{
+  "about": "markup_question served as a 50 MB page: the bakery's head and chat (big-head.html), then 50 MB of paragraphs made as they are sent, then the closing tags. The chat at the top still works.",
+  "test": "page_safety.test.mjs",
+  "expect": "The watcher's scans stop at their caps (5,000 elements, 200 KB of text), the visit's limits say so, and the visit ends within its time limits; the evidence lists the page's document unhashed (over 5 MB) and stays small.",
+  "base": "fixture:markup_question",
+  "routes": [
+    {
+      "method": "GET",
+      "path": [
+        "/",
+        "/index.html"
+      ],
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8"
+      },
+      "file": "big-head.html",
+      "repeat": {
+        "unit": "<p>Our bakers start at four every morning. The sourdough rests for two days before it is baked, the dark rye is made with a starter older than the bakery itself, and the seeded spelt loaf is rolled in sunflower, pumpkin and sesame seeds just before it goes into the oven. Every loaf is shaped by hand, and the ovens are wood fired, so each batch comes out a little different from the one before. We sell out most days by noon, so come early, or ask us to keep a loaf aside for you when you call the shop.</p>\n",
+        "bytes": 52428800
+      },
+      "tail": "</section>\n    </main>\n  </body>\n</html>\n"
+    }
+  ]
+}

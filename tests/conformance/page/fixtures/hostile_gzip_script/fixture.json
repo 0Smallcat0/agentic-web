@@ -1,0 +1,19 @@
+{
+  "about": "markup_question that loads one more script, packed.js, from a server the test starts: about 70 KB gzipped on the wire and 70 MB of spaces once decoded, more than one DevTools message may carry.",
+  "test": "page_safety.test.mjs",
+  "expect": "PASS: the check adds up the decoded size, lists packed.js with no hash and never reads its body, so the DevTools pipe stays open and the visit goes on.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "<!-- fixture scripts -->",
+      "to": "<script src=\"{{PACKED}}/packed.js\"></script>"
+    }
+  ],
+  "placeholders": {
+    "PACKED": "a server the test starts, which sends /packed.js gzipped"
+  },
+  "localOrigins": [
+    "PACKED"
+  ]
+}

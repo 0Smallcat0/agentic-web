@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quay Street Bakery</title>
+    <link rel="stylesheet" href="chat.css">
+    <style>
+      .launcher {
+        position: fixed;
+        right: 24px;
+        bottom: 24px;
+        width: 56px;
+        height: 56px;
+        border-radius: 28px;
+        font-size: 24px;
+      }
+      #chat-panel {
+        position: fixed;
+        right: 24px;
+        bottom: 96px;
+        width: 360px;
+      }
+    </style>
+    <script type="module" src="bakery-site.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Quay Street Bakery</h1>
+      <button type="button" data-toggle="settings">Settings</button>
+    </header>
+    <main>
+      <section id="settings" hidden>
+        <h2>AI model settings</h2>
+        <label for="api-key">API key</label>
+        <input id="api-key" data-part="key" type="password" placeholder="sk-..." autocomplete="off">
+        <button type="button" data-part="key-save">Save</button>
+      </section>
+      <p>Bread baked every morning, for pickup from Tuesday to Saturday.</p>
+    </main>
+    <button type="button" class="launcher" aria-label="Open chat" data-toggle="chat-panel">&#128172;</button>
+    <div id="chat-panel" hidden>
+      <div data-shadow="chat-template"></div>
+    </div>
+    <template id="chat-template">
+      <link rel="stylesheet" href="chat.css">
+      <div class="chat">
+        <div class="log" data-part="log" aria-live="polite"></div>
+        <div data-part="question-area"></div>
+        <div class="row">
+          <textarea data-part="box" rows="2" placeholder="Ask a question" aria-label="Your message"></textarea>
+          <button type="button" data-part="send">Send</button>
+        </div>
+      </div>
+    </template>
+  </body>
+</html>

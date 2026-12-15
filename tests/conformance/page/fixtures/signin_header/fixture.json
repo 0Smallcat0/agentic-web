@@ -1,0 +1,13 @@
+{
+  "about": "markup_question with a login form in its header: an email field, a password field and a \"Log in\" button. The chat below still works with its own API key field.",
+  "test": "page_custom.test.mjs",
+  "expect": "page.runs PASS, not signin: the login form's password field is not taken for the key field, and the chat is found and used.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "index.html",
+      "from": "<header>",
+      "to": "<header>\n      <form class=\"login\" action=\"/account/login\" method=\"post\">\n        <label>Email <input type=\"email\" name=\"email\" autocomplete=\"username\"></label>\n        <label>Password <input type=\"password\" name=\"password\" autocomplete=\"current-password\"></label>\n        <button type=\"submit\">Log in</button>\n      </form>"
+    }
+  ]
+}

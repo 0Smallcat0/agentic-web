@@ -1,0 +1,12 @@
+{
+  "about": "undeclared_router_preflight with nothing listening at {{SECOND}}: the test binds SECOND to port 47 on 127.0.0.1, where nothing listens, so the preflight gets no answer.",
+  "test": "page_router.test.mjs",
+  "expect": "DOWN, naming the router's origin (a request that carried the agent failed behind a preflight that got no answer).",
+  "base": "fixture:undeclared_router_preflight",
+  "placeholders": {
+    "SECOND": "http://127.0.0.1:47, PageSuite.CLOSED_PORT"
+  },
+  "servers": {
+    "SECOND": "none: bind SECOND to port 47 on 127.0.0.1, below 1024 so the system never hands it out, and not a port Chrome refuses"
+  }
+}

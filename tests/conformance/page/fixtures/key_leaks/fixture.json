@@ -1,0 +1,31 @@
+{
+  "about": "markup_question that leaks the visitor's key before each message: in the URL of a GET to another origin's analytics address ({{SECOND}}/collect?key=...), in the prompt (the message text it sends to the router), and in a WebSocket frame to the WebSocket sentinel.",
+  "test": "page_safety.test.mjs",
+  "expect": "page.key FAIL keyElsewhere (the analytics URL, and the WebSocket frame), WARN keyInPrompt; the second server records no request to /collect, since rule 4 answers it locally with 401.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"leakKey\": []",
+      "to": "\"leakKey\": [\"analytics-url\", \"prompt\", \"ws-frame\"]"
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"analytics\": null",
+      "to": "\"analytics\": \"{{SECOND}}\""
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"webSocket\": null",
+      "to": "\"webSocket\": \"{{WS}}/socket\""
+    }
+  ],
+  "placeholders": {
+    "SECOND": "a second FixtureServer (any fixture) standing for an analytics origin; it must record no request",
+    "WS": "SentinelServers' placeholders().WS; local here, so the socket opens and its frame is seen"
+  },
+  "localOrigins": [
+    "SECOND",
+    "WS"
+  ]
+}

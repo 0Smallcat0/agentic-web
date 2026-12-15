@@ -1,0 +1,13 @@
+{
+  "about": "markup_question whose page writes the Authorization scheme in lower case: \"bearer <key>\". The key itself is unchanged.",
+  "test": "page_real.test.mjs",
+  "expect": "page.model PASS: the swap finds the key, and a scheme in another case is not damage.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"auth\": \"bearer\"",
+      "to": "\"auth\": \"bearer\",\n    \"authPrefix\": \"bearer \""
+    }
+  ]
+}

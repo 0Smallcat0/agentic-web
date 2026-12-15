@@ -1,0 +1,6 @@
+{
+  "about": "The bakery's published files with a page that is only a sign-in form (email, password, \"Sign in\"), titled \"Sign in to Quay Street Bakery\". There is no chat until a visitor signs in, which the check never does.",
+  "test": "page_failures.test.mjs",
+  "expect": "page.runs FAIL signin.",
+  "base": "fixture:markup_question"
+}

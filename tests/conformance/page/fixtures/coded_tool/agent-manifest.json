@@ -1,0 +1,39 @@
+{
+  "brand": "Little Oven Pizza Assistant",
+  "networks": [
+    {
+      "name": "little_oven_pizza",
+      "front_man": "little_oven_assistant",
+      "hocon": "./little_oven_pizza.network.json",
+      "description": "Ask how long a pickup order takes at Little Oven Pizza.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "How long do three pizzas take?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "{{STANDIN}}/api/v1",
+    "mock": false,
+    "byok_router": "{{STANDIN}}/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls no partner sites."
+  },
+  "coded_tools": {
+    "bundle": "./coded-tools.js"
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  }
+}

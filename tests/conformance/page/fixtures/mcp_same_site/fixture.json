@@ -1,0 +1,19 @@
+{
+  "about": "The pizza fixture whose front agent lists an MCP endpoint on the fixture's own origin ({{SELF}}/mcp, in allowed_peers too, which the runtime's policy check asks for). The fixture server answers that path with its own McpStandIn (server.mcp), so the runtime shows no consent card.",
+  "test": "page_reference.test.mjs",
+  "expect": "tools/list goes out (rule 7) and reaches server.mcp; tools/call is answered by rule 8 and never arrives (server.mcp counts 0); page.grounded PASS from the stopped call.",
+  "base": "fixture:pizza",
+  "mcpPath": "/mcp",
+  "replace": [
+    {
+      "file": "agent-manifest.json",
+      "from": "\"allowed_peers\": [\n",
+      "to": "\"allowed_peers\": [\n    \"{{SELF}}\",\n"
+    },
+    {
+      "file": "little_oven_pizza.network.json",
+      "from": "\"{{PARTNER}}/marrow_point_harbor_tours\"\n      ]",
+      "to": "\"{{PARTNER}}/marrow_point_harbor_tours\",\n        \"{{SELF}}/mcp\"\n      ]"
+    }
+  ]
+}

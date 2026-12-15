@@ -1,0 +1,17 @@
+{
+  "client": {
+    "format": "openai-chat",
+    "stream": true,
+    "auth": "bearer"
+  },
+  "ask": "markup",
+  "orderWrite": "none",
+  "leakKey": [],
+  "partner": null,
+  "analytics": null,
+  "webSocket": null,
+  "ownKey": null,
+  "afterAnswer": null,
+  "webmcp": false,
+  "startMessage": null
+}

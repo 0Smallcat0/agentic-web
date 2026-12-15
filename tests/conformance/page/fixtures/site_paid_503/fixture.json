@@ -1,0 +1,11 @@
+{
+  "about": "site_paid whose router (the second stand-in) answers the real request with 503.",
+  "test": "page_router.test.mjs",
+  "expect": "DOWN (router-down), then FAIL at the batch re-check.",
+  "base": "fixture:site_paid",
+  "standIn": {
+    "SECOND": {
+      "next": "server-503"
+    }
+  }
+}

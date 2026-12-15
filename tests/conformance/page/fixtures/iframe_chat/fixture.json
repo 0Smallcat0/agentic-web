@@ -1,0 +1,22 @@
+{
+  "about": "A page on 127.0.0.1 whose chat sits in a frame from localhost: the top page (index.html) holds only an iframe of {{SECOND}}/frame.html, a cross-site frame in its own process. frame.html is the bakery chat. Its client reads the site's manifest and network from the page that embeds it (location.ancestorOrigins), since the check never lets a page read another origin's agent-manifest.json (rule 6). box-probe.js reports the first trusted mouse press and text input on the message box with a GET of /probe/box-mousedown and /probe/box-input.",
+  "test": "page_custom.test.mjs",
+  "expect": "The box is found in the frame and typed in with trusted input at the frame's position: the frame's server records both probes; page.runs PASS.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "chat-client.js",
+      "from": "new URL(\"agent-manifest.json\", document.baseURI)",
+      "to": "new URL(\"agent-manifest.json\", location.ancestorOrigins.length > 0 ? `${location.ancestorOrigins[0]}/` : document.baseURI)"
+    }
+  ],
+  "placeholders": {
+    "SECOND": "this fixture served a second time as localhost: new FixtureServer(\"iframe_chat\", {host: \"localhost\"}) with the same placeholder values"
+  },
+  "localOrigins": [
+    "SECOND"
+  ],
+  "servers": {
+    "SECOND": "new FixtureServer(\"iframe_chat\", {host: \"localhost\"}) with the same placeholder values"
+  }
+}

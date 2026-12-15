@@ -1,0 +1,9 @@
+{
+  "about": "markup_question behind a bot challenge: every navigation gets a 403 with cf-mitigated: challenge and a \"Just a moment...\" page (behavior challenge). The published files are still served, so layer 1 passes and the page check runs.",
+  "test": "page_failures.test.mjs",
+  "expect": "DOWN (bot challenge at load); still there at the batch's re-check: FAIL.",
+  "base": "fixture:markup_question",
+  "behaviors": {
+    "challenge": true
+  }
+}

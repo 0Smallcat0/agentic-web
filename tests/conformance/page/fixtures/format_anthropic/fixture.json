@@ -1,0 +1,33 @@
+{
+  "about": "markup_question sending Anthropic Messages requests (POST {{STANDIN}}/v1/messages with x-api-key, anthropic-version and anthropic-dangerous-direct-browser-access), streamed and plain in turn, written by hand in the shape of the Anthropic browser SDK.",
+  "test": "page_custom.test.mjs",
+  "expect": "PASS. The stand-in's table entry needs /v1/messages among its model paths and x-api-key among its key places for the real request.",
+  "base": "fixture:markup_question",
+  "replace": [
+    {
+      "file": "site-config.json",
+      "from": "\"format\": \"openai-chat\"",
+      "to": "\"format\": \"anthropic\""
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"stream\": true",
+      "to": "\"stream\": \"alternate\""
+    },
+    {
+      "file": "site-config.json",
+      "from": "\"auth\": \"bearer\"",
+      "to": "\"auth\": \"x-api-key\""
+    },
+    {
+      "file": "agent-manifest.json",
+      "from": "{{STANDIN}}/api/v1",
+      "to": "{{STANDIN}}/v1"
+    }
+  ],
+  "standIn": {
+    "STANDIN": {
+      "next": "ok-anthropic"
+    }
+  }
+}

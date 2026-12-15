@@ -1,0 +1,6 @@
+{
+  "about": "The bakery's published files with a page of text only: no field, no button, no launcher and no script.",
+  "test": "page_failures.test.mjs",
+  "expect": "page.runs FAIL noStart with a screenshot path (and noKeyFieldAlso).",
+  "base": "fixture:markup_question"
+}

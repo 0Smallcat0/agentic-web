@@ -1,0 +1,37 @@
+{
+  "brand": "Quay Street Bakery Menu Audit",
+  "networks": [
+    {
+      "name": "bakery_menu_audit",
+      "front_man": "menu_auditor",
+      "hocon": "./bakery_menu_audit.network.json",
+      "description": "Checks today's menu for breads without a price or allergens.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Please audit today's menu."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "{{STANDIN}}/api/v1",
+    "mock": false,
+    "byok_router": "{{STANDIN}}/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls no partner sites."
+  },
+  "actions": {
+    "version": 1,
+    "agentTools": [
+      {
+        "name": "get_menu",
+        "effect": "read"
+      }
+    ]
+  }
+}
