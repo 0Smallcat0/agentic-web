@@ -1239,7 +1239,8 @@ class TestSiteCheck {
    */
   static async testDeepFiles() {
     const depth = 5000;
-    let deep = "\"AIzaSyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q\"";
+    // Split so the file holds no text that looks like a real Google key.
+    let deep = JSON.stringify(["AIza", "SyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q"].join(""));
     for (let level = 0; level < depth; level += 1) {
       deep = level % 2 === 0 ? `[${deep}]` : `{"a":${deep}}`;
     }
