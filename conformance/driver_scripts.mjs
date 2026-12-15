@@ -219,7 +219,40 @@ export class DriverScripts {
       parts.push(arg === undefined ? null : arg);
     }
     // The name and arguments are one JSON array, so page text can only ever be data.
-    return `(function (s, c) { if (!s || typeof s[c[0]] !== "function") { return null; } var v = s[c[0]].apply(s, c.slice(1)); return v === undefined ? null : JSON.stringify(v); })(globalThis.${DriverScripts.GLOBAL}, ${JSON.stringify(parts)})`;
+    return `(function (s, c) { if (!s || typeof s[c[0]] !== "function") { return null; } var v = s[c[0]].apply(s, c.slice(1)); return v === undefined ? null : JSON.stringify(v); })(globalThis.${DriverScripts.GLOBAL}, ${DriverScripts.codeLiteral(parts)})`;
+  }
+
+  /**
+   * The characters JSON leaves as they are that other code contexts treat specially, such
+   * as "</script>" in HTML, with the escape that stands for each inside a JSON string.
+   */
+  static UNSAFE_CODE_CHARS = {
+    "<": "\\u003c",
+    ">": "\\u003e",
+    "/": "\\u002f",
+    "\u2028": "\\u2028",
+    "\u2029": "\\u2029",
+  };
+
+  /**
+   * Write a value as a JavaScript literal: its JSON, with UNSAFE_CODE_CHARS escaped. Those
+   * characters only appear inside JSON strings, where the escapes read back the same.
+   *
+   * :param value: A JSON-safe value.
+   * :return: The literal.
+   */
+  static codeLiteral(value) {
+    return JSON.stringify(value).replace(/[<>\/\u2028\u2029]/g, DriverScripts.escapeCodeChar);
+  }
+
+  /**
+   * Give the escape of one character from UNSAFE_CODE_CHARS.
+   *
+   * :param found: The character.
+   * :return: Its escape.
+   */
+  static escapeCodeChar(found) {
+    return DriverScripts.UNSAFE_CODE_CHARS[found];
   }
 
   /**

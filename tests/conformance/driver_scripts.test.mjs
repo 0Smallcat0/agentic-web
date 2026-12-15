@@ -320,7 +320,15 @@ class TestDriverScripts {
     const args = ["</script><script>alert(1)</script>", "a\"b'c d", {
       list: [1, 2],
     }, null];
-    const text = vm.runInContext(DriverScripts.call("echo", args), context);
+    // The line and paragraph separators, which other code contexts treat as line ends.
+    const separators = String.fromCharCode(0x2028, 0x2029);
+    args.push(`line${separators}end <!-- a/b -->`);
+    const expression = DriverScripts.call("echo", args);
+    // The characters other code contexts treat specially are escaped, and read back the same.
+    for (const character of ["<", ">", "/", separators[0], separators[1]]) {
+      assert.equal(expression.includes(character), false, `raw U+${character.charCodeAt(0).toString(16)} in the expression`);
+    }
+    const text = vm.runInContext(expression, context);
     assert.deepEqual(JSON.parse(text), args);
     assert.equal(vm.runInContext(DriverScripts.call("echo", [undefined]), context), "[null]");
     const empty = vm.createContext({});
